@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 import pytest
 from fastapi.testclient import TestClient
 
+from universal_inbox import __version__
 from universal_inbox.app import create_app
 from universal_inbox.store import Store
 
@@ -28,7 +29,7 @@ def api(tmp_path):
 def test_local_host_origin_and_bearer(api):
     _, client, auth, _ = api
     health = client.get("/api/health")
-    assert health.json() == {"product": "universal-inbox", "version": "0.1.0", "readiness": "api_only"}
+    assert health.json() == {"product": "universal-inbox", "version": __version__, "readiness": "api_only"}
     assert auth["Authorization"][7:] not in health.text
     assert health.headers["cache-control"] == "no-store"
     assert health.headers["x-content-type-options"] == "nosniff"

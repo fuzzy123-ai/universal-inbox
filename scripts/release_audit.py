@@ -59,6 +59,10 @@ RESERVED_IPS = tuple(IPv4Network(value) for value in (
     "0.0.0.0/32", "127.0.0.0/8", "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24",
 ))
 KNOWN_BINARY = {".png", ".ico", ".ttf", ".pfb", ".woff2", ".bcmap"}
+# This published Tcl module documents URL userinfo in a comment.
+# https://github.com/python/cpython-bin-deps/blob/tcltk-8.6.15.2/amd64/lib/tcl8/8.6/http-2.9.8.tm#L826
+_TCL_HTTP_MODULE = "resources/backend/_internal/tcl8/8.6/http-2.9.8.tm"
+_TCL_HTTP_SHA256 = "15dfdde058b044af94f92f84c4bed13af532ef4c3586769f5719cc49a0e9e16b"
 
 
 def source_path(name):
@@ -110,6 +114,10 @@ def digests(records):
 
 def text_findings(text, name):
     require(SECRET.search(text) is None, "credential-pattern")
+    return _review_findings(text, name)
+
+
+def _review_findings(text, name):
     addresses = 0
     for match in EMAIL.finditer(text):
         domain = match.group().rsplit("@", 1)[1].lower()
@@ -333,8 +341,15 @@ def audit_package(bundle, files, portable=None):
                     and (path.suffix.lower() not in FORBIDDEN_SUFFIXES or name == python_library),
                     "private-package-path")
             seen.add(name)
+            if name == _TCL_HTTP_MODULE:
+                require(info.st_size <= MAX_FILE, "unrecognized-tcl-module")
             if info.st_size <= MAX_FILE:
-                is_text, findings = audit_bytes(name, read_bytes(path, MAX_FILE))
+                data = read_bytes(path, MAX_FILE)
+                if name == _TCL_HTTP_MODULE and sha256(data).hexdigest() == _TCL_HTTP_SHA256:
+                    is_text, findings = True, _review_findings(data.decode("utf-8-sig"), name)
+                else:
+                    is_text, findings = audit_bytes(name, data)
+                    require(name != _TCL_HTTP_MODULE or is_text, "unrecognized-tcl-module")
             else:
                 is_text, findings = False, 0
             counts["package_text_files" if is_text else "package_opaque_files"] += 1

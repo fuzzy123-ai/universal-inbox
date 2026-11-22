@@ -14,6 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import release
+import release_audit
 from release_audit import SOURCE_NOTICES, WEB, audit_package, audit_source, text_findings, validate_paths
 from release_catalog import ReleaseError
 
@@ -297,7 +298,8 @@ def write_asar_fixture(path, members):
     path.write_bytes(prefix + padded + data)
 
 
-def test_packaged_metadata_findings_are_counted(tmp_path):
+@pytest.fixture
+def packaged_candidate(tmp_path):
     files = source_fixture()
     metadata = {"name": "fixture", "version": VERSION, "main": "desktop/main.cjs"}
     files["package.json"] = (0o100644, json.dumps(metadata).encode())
@@ -326,13 +328,98 @@ def test_packaged_metadata_findings_are_counted(tmp_path):
 
     members = {name: data for name, (_, data) in files.items() if name.startswith(("licenses/", "desktop/"))
                or name in {"LICENSE", "THIRD_PARTY_NOTICES.md"}}
-    asar = bundle / "resources/app.asar"
     members["package.json"] = json.dumps(metadata).encode()
-    write_asar_fixture(asar, members)
+    write_asar_fixture(bundle / "resources/app.asar", members)
+    return bundle, files, members
+
+
+def test_packaged_metadata_findings_are_counted(packaged_candidate):
+    bundle, files, members = packaged_candidate
     assert audit_package(bundle, files)["package_review_matches"] == 0
 
     members["package.json"] = json.dumps({
-        **metadata, "author": "fixture@" + "synthetic-review.dev",
+        **json.loads(members["package.json"]), "author": "fixture@" + "synthetic-review.dev",
     }).encode()
-    write_asar_fixture(asar, members)
+    write_asar_fixture(bundle / "resources/app.asar", members)
     assert audit_package(bundle, files)["package_review_matches"] == 1
+
+
+@pytest.fixture
+def tcl_http_example(monkeypatch):
+    data = b"# Example: http://" + b"fixture:sample@" + b"example.invalid/start\n"
+    data += b"# Contact: fixture@" + b"synthetic-review.dev\n"
+    monkeypatch.setattr(release_audit, "_TCL_HTTP_SHA256", sha256(data).hexdigest())
+    return data
+
+
+def write_tcl_http_example(bundle, data, name="http-2.9.8.tm"):
+    path = bundle / "resources/backend/_internal/tcl8/8.6" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
+def test_packaged_tcl_http_reference_still_counts_other_findings(packaged_candidate, tcl_http_example):
+    bundle, files, _ = packaged_candidate
+    baseline = audit_package(bundle, files)
+    write_tcl_http_example(bundle, tcl_http_example)
+    assert audit_package(bundle, files) == {
+        **baseline,
+        "package_text_files": baseline["package_text_files"] + 1,
+        "package_review_matches": baseline["package_review_matches"] + 1,
+    }
+
+
+def test_changed_packaged_tcl_http_reference_is_rejected(packaged_candidate, tcl_http_example):
+    bundle, files, _ = packaged_candidate
+    write_tcl_http_example(bundle, tcl_http_example + b"# Changed fixture\n")
+    with pytest.raises(ReleaseError, match="credential-pattern"):
+        audit_package(bundle, files)
+
+
+def test_packaged_tcl_http_reference_at_another_path_is_rejected(packaged_candidate, tcl_http_example):
+    bundle, files, _ = packaged_candidate
+    write_tcl_http_example(bundle, tcl_http_example, "renamed.tm")
+    with pytest.raises(ReleaseError, match="credential-pattern"):
+        audit_package(bundle, files)
+
+
+@pytest.mark.parametrize("suffix", [b"\x00", b"\xff"])
+def test_opaque_changed_tcl_reference_is_rejected(packaged_candidate, tcl_http_example, suffix):
+    bundle, files, _ = packaged_candidate
+    write_tcl_http_example(bundle, tcl_http_example + suffix)
+    with pytest.raises(ReleaseError, match="unrecognized-tcl-module"):
+        audit_package(bundle, files)
+
+
+def test_oversized_tcl_reference_is_rejected(packaged_candidate, monkeypatch):
+    bundle, files, _ = packaged_candidate
+    write_tcl_http_example(bundle, b"x" * 2049)
+    monkeypatch.setattr(release_audit, "MAX_FILE", 2048)
+    with pytest.raises(ReleaseError, match="unrecognized-tcl-module"):
+        audit_package(bundle, files)
+
+
+def test_packaged_tcl_http_reference_does_not_exempt_other_files(packaged_candidate, tcl_http_example):
+    bundle, files, _ = packaged_candidate
+    write_tcl_http_example(bundle, tcl_http_example)
+    (bundle / "LICENSE.electron.txt").write_bytes(b"-----BEGIN " + b"PRIVATE KEY-----\n")
+    with pytest.raises(ReleaseError, match="credential-pattern"):
+        audit_package(bundle, files)
+
+
+def test_tcl_http_reference_in_source_is_rejected(tcl_http_example):
+    files = source_fixture()
+    files["resources/backend/_internal/tcl8/8.6/http-2.9.8.tm"] = (0o100644, tcl_http_example)
+    with pytest.raises(ReleaseError, match="credential-pattern"):
+        audit_source(files)
+
+
+def test_tcl_http_reference_does_not_exempt_asar_metadata(packaged_candidate, tcl_http_example):
+    bundle, files, members = packaged_candidate
+    write_tcl_http_example(bundle, tcl_http_example)
+    members["package.json"] = json.dumps({
+        **json.loads(members["package.json"]), "description": tcl_http_example.decode(),
+    }).encode()
+    write_asar_fixture(bundle / "resources/app.asar", members)
+    with pytest.raises(ReleaseError, match="credential-pattern"):
+        audit_package(bundle, files)

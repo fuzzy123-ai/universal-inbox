@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="de" class="ui">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17181c">
+  <title>Teilen · Universal Inbox</title>
+  <link rel="manifest" href="/android/manifest.webmanifest">
+  <link rel="icon" href="/android/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/android/style.css">
+  <script type="module" src="/android/app.mjs"></script>
+</head>
+<body class="android-page">
+  <svg class="android-symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="mobile-camera" viewBox="0 0 24 24"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+    <symbol id="mobile-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z M13 3v5h5 M9 12h6 M9 16h6"/></symbol>
+    <symbol id="mobile-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m3 17 5-4 4 3 4-5 5 5"/></symbol>
+    <symbol id="mobile-rotate" viewBox="0 0 24 24"><path d="M9 7h7a5 5 0 0 1 0 10h-1 M12 4l-3 3 3 3"/><rect x="4" y="13" width="7" height="7" rx="1"/></symbol>
+    <symbol id="mobile-retake" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6 M4 5v6h6 M9 12h6v4H9z"/></symbol>
+    <symbol id="mobile-crop" viewBox="0 0 24 24"><path d="M6 3v15h15M3 6h15v15"/></symbol>
+    <symbol id="mobile-trash" viewBox="0 0 24 24"><path d="M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7"/></symbol>
+    <symbol id="mobile-left" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+    <symbol id="mobile-right" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="mobile-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5 M4 15v5h16v-5"/></symbol>
+    <symbol id="mobile-history" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6 M4 5v6h6 M12 8v5l3 2"/></symbol>
+    <symbol id="mobile-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="mobile-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2a6 6 0 0 1 6-6h3a6 6 0 0 1 6 6v2"/></symbol>
+    <symbol id="mobile-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
+  </svg>
+  <header class="android-bar">
+    <div class="android-wrap android-brand">
+      <svg class="poststelle-mark" aria-hidden="true" viewBox="0 0 26 18"><rect x="1" y="1" width="24" height="16" rx="3"/><path d="M6 9h14"/></svg>
+      <span class="kopf">Universal Inbox</span>
+      <button id="install" class="button outline" type="button" aria-controls="install-guide" aria-expanded="false" hidden>App installieren</button>
+      <details class="app-download">
+        <summary title="App herunterladen">
+          <svg class="mobile-icon" aria-hidden="true"><use href="#mobile-download"/></svg>
+          <span>App herunterladen</span>
+        </summary>
+        <div class="app-download-options">
+          <section aria-label="Windows">
+            <strong>Windows</strong>
+            <p data-windows-status role="status">Download derzeit nicht verfügbar.</p>
+            <a class="button outline" data-windows-download hidden>Windows x64 herunterladen</a>
+          </section>
+          <section aria-label="Android">
+            <strong>Android</strong>
+            <p data-android-status role="status">Öffne das Chrome-Menü und wähle „Zum Startbildschirm hinzufügen“ und dann „Installieren“, falls Chrome diese Option anbietet.</p>
+            <button class="button outline" type="button" data-android-install hidden>Android-App installieren</button>
+          </section>
+        </div>
+      </details>
+      <!-- session-menu -->
+    </div>
+  </header>
+  <main class="android-wrap android-main">
+    <aside id="install-guide" class="android-panel install-guide" tabindex="-1" aria-labelledby="install-heading" hidden>
+      <strong id="install-heading">Über Chrome installieren</strong>
+      <p>Auf Android: Öffne das Chrome-Menü und wähle „Zum Startbildschirm hinzufügen“ → „Installieren“, falls Chrome diese Option anzeigt. Am Rechner findest du die Installation in der Adressleiste oder im Browser-Menü.</p>
+    </aside>
+    <header class="android-title">
+      <h1 id="mobile-heading">Mobiler Eingang</h1>
+    </header>
+    <p id="status" class="android-message" role="status">Verbindung wird geprüft …</p>
+    <button id="recheck" class="button outline" type="button" hidden>Erneut versuchen</button>
+    <a id="android-sign-in" class="button outline" href="/android/" hidden>Inbox erneut öffnen</a>
+    <section id="pairing" class="android-panel" aria-labelledby="pair-heading" hidden>
+      <h2 id="pair-heading">Handy verbinden</h2>
+      <p>Öffne am Rechner in der Inbox <strong>Verbindungen → Mobilgeräte</strong> und erstelle einen Einmalcode.</p>
+      <form id="pair-form">
+        <label for="pair-code">Einmalcode</label>
+        <div class="android-actions">
+          <input id="pair-code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="15" required>
+          <button type="submit" class="button primary">Verbinden</button>
+        </div>
+      </form>
+    </section>
+    <section id="ready" aria-label="Upload und Verlauf" hidden>
+      <div id="empty" class="android-intake slot" hidden>
+        <h2 class="kopf" id="mobile-intake-title">Einwurf</h2>
+        <span class="schlitz" aria-hidden="true"></span>
+        <div class="android-action-grid">
+          <button id="scan" class="button primary" type="button"><svg class="mobile-icon" aria-hidden="true"><use href="#mobile-camera"/></svg>Dokument scannen</button>
+          <button id="pick" class="button outline" type="button"><svg class="mobile-icon" aria-hidden="true"><use href="#mobile-file"/></svg>Dateien auswählen</button>
+        </div>
+        <p class="android-hint">Anhänge und Fotos kannst du auch über das Teilen-Menü an die Inbox senden.</p>
+      </div>
+      <input id="files" type="file" multiple hidden>
+      <section id="batch" class="android-queue" aria-labelledby="batch-heading" hidden>
+        <div class="android-batch-title">
+          <h2 id="batch-heading" tabindex="-1">Upload-Warteschlange</h2>
+          <span id="count" class="android-count"></span>
+        </div>
+        <ol id="entries" class="plain-list android-entries"></ol>
+        <div id="queue-add" class="android-queue-add">
+          <button id="scan-more" class="mobile-quiet" type="button" aria-label="Dokument scannen"><svg class="mobile-icon" aria-hidden="true"><use href="#mobile-camera"/></svg><span>Scannen</span></button>
+          <button id="pick-more" class="mobile-quiet" type="button"><svg class="mobile-icon" aria-hidden="true"><use href="#mobile-file"/></svg><span>Dateien hinzufügen</span></button>
+        </div>
+        <div id="mobile-stamp-space" class="mobile-stamp-space" hidden><div id="mobile-stamp" class="stempel"></div></div>
+        <div class="android-batch-actions">
+          <button id="send" class="button primary" type="button"><svg class="mobile-icon" aria-hidden="true"><use href="#mobile-upload"/></svg><span>Dateien hochladen</span></button>
+          <button id="stop" class="button outline" type="button" hidden>Übertragung stoppen</button>
+          <button id="finish" class="button outline" type="button" hidden>Weitere Dateien</button>
+          <button id="discard" class="mobile-quiet queue-discard" type="button">Verwerfen</button>
+        </div>
+        <p id="keep-open" class="android-hint" hidden>Lass diese Ansicht bis zur Bestätigung geöffnet.</p>
+      </section>
+      <dialog id="scanner" class="android-scanner" aria-labelledby="scan-heading">
+        <header class="scan-header">
+          <h2 id="scan-heading">Dokument scannen</h2>
+          <p id="scan-summary" class="scan-summary" role="status"></p>
+        </header>
+        <div class="scan-body">
+          <p id="scan-message" role="status"></p>
+          <div id="scan-review" hidden>
+            <div class="scan-workspace">
+              <figure id="scan-preview" class="scan-preview"></figure>
+              <div class="scan-tools" role="group" aria-label="Ausgewählte Seite bearbeiten">
+                <button id="scan-rotate" class="mobile-quiet" type="button"><svg class="mobile-icon" aria-hidden="true"><use href="#mobile-rotate"/></svg><span>Drehen</span></button>
+                <button id="scan-crop" class="mobile-quiet" type="button"><svg class="mobile-icon" aria-hidden="true"><use href="#mobile-crop"/></svg><span>Zuschnitt</span><span class="crop-proposal" aria-hidden="true"></span></button>
+                <button id="scan-retake" class="mobile-quiet" type="button" aria-label="Seite ersetzen" title="Seite neu aufnehmen"><svg class="mobile-icon" aria-hidden="true"><use href="#mobile-retake"/></svg><span>Ersetzen</span></button>
+                <button id="scan-remove" class="mobile-quiet scan-remove" type="button" aria-label="Seite entfernen"><svg class="mobile-icon" aria-hidden="true"><use href="#mobile-trash"/></svg><span>Entfernen</span></button>
+              </div>
+            </div>
+            <div id="scan-order" class="scan-order" hidden>
+              <ol id="scan-pages" class="scan-pages plain-list" aria-label="Reihenfolge im PDF"></ol>
+              <div class="scan-move" role="group" aria-label="Reihenfolge ändern">
+                <button id="scan-earlier" class="mobile-quiet" type="button" aria-label="Nach vorn" title="Nach vorn"><svg class="mobile-icon" aria-hidden="true"><use href="#mobile-left"/></svg></button>
+                <button id="scan-later" class="mobile-quiet" type="button" aria-label="Nach hinten" title="Nach hinten"><svg class="mobile-icon" aria-hidden="true"><use href="#mobile-right"/></svg></button>
+              </div>
+            </div>
+          </div>
+          <div class="scan-add">
+            <button id="scan-capture" class="button outline" type="button" autofocus><svg class="mobile-icon" aria-hidden="true"><use href="#mobile-camera"/></svg><span>Seite aufnehmen</span></button>
+            <button id="scan-pick" class="mobile-quiet" type="button" aria-label="Foto auswählen" title="Foto auswählen"><svg class="mobile-icon" aria-hidden="true"><use href="#mobile-image"/></svg><span>Foto</span></button>
+          </div>
+        </div>
+        <div class="scan-footer">
+          <button id="scan-discard" class="mobile-quiet" type="button">Abbrechen</button>
+          <button id="scan-save" class="button primary" type="button" disabled hidden>PDF vormerken</button>
+        </div>
+        <input id="scan-camera" type="file" accept="image/*" capture="environment" hidden>
+        <input id="scan-file" type="file" accept="image/jpeg,image/png" hidden>
+      </dialog>
+      <dialog id="scan-crop-dialog" class="android-scanner" aria-labelledby="crop-heading">
+        <header class="scan-header">
+          <h2 id="crop-heading">Seite zuschneiden</h2>
+          <p id="crop-gestures" class="scan-summary">
+            <span class="crop-touch-hint">Ein Finger verschiebt das Foto. Zwei Finger drehen und zoomen.</span>
+            <span class="crop-key-hint">Ziehen oder Pfeiltasten verschieben. Q/E drehen, +/− zoomt.</span>
+          </p>
+          <p id="crop-feedback" class="scan-summary" role="status"></p>
+        </header>
+        <div class="scan-body">
+          <div class="crop-preview">
+            <div id="crop-stage" class="crop-stage">
+              <canvas id="crop-image" role="img" aria-label="Aufnahme im Zuschnittrahmen" aria-describedby="crop-gestures" tabindex="0"></canvas>
+              <div id="crop-frame" class="crop-frame" role="group" aria-label="Ecken des Ausschnitts">
+                <button type="button" data-corner="left top" aria-label="Ecke oben links verschieben"></button>
+                <button type="button" data-corner="right top" aria-label="Ecke oben rechts verschieben"></button>
+                <button type="button" data-corner="left bottom" aria-label="Ecke unten links verschieben"></button>
+                <button type="button" data-corner="right bottom" aria-label="Ecke unten rechts verschieben"></button>
+              </div>
+            </div>
+          </div>
+          <div class="crop-actions">
+            <span id="crop-alignment" class="crop-alignment" aria-label="Drehwinkel und Zoom"></span>
+            <button type="button" id="crop-reset" class="mobile-quiet">Ganzes Foto</button>
+            <button type="button" id="crop-suggest" class="mobile-quiet">Vorschlag</button>
+          </div>
+        </div>
+        <div class="scan-footer">
+          <button type="button" id="crop-cancel" class="mobile-quiet">Abbrechen</button>
+          <button type="button" id="crop-apply" class="button primary">Zuschnitt übernehmen</button>
+        </div>
+      </dialog>
+      <details id="upload-history" class="android-history">
+        <summary>
+          <svg class="mobile-icon" aria-hidden="true"><use href="#mobile-history"/></svg>
+          <h2 id="history-heading">Upload-Verlauf</h2>
+          <span id="history-count" class="android-count"></span>
+          <svg class="mobile-icon history-chevron" aria-hidden="true"><use href="#mobile-chevron"/></svg>
+        </summary>
+        <p id="history-empty">Hier erscheinen deine bestätigten Uploads.</p>
+        <ul id="history-entries" class="plain-list android-entries"></ul>
+      </details>
+      <dialog id="history-detail" class="android-scanner" aria-labelledby="history-detail-heading">
+        <header class="scan-header">
+          <h2 id="history-detail-heading">Datei im Verlauf</h2>
+          <p id="history-name" class="history-name"></p>
+        </header>
+        <div class="scan-body">
+          <dl class="history-properties">
+            <div><dt>Übertragen</dt><dd id="history-time"></dd></div>
+            <div><dt>Status</dt><dd id="history-result"></dd></div>
+            <div><dt>Größe</dt><dd id="history-size"></dd></div>
+          </dl>
+          <p id="history-feedback" class="android-hint" role="status"></p>
+          <div id="history-preview-content" class="preview-content"></div>
+          <div class="android-actions">
+            <button id="history-preview" class="button primary" type="button" hidden>Vorschau</button>
+            <button id="history-download" class="button outline" type="button" hidden>Original herunterladen</button>
+          </div>
+        </div>
+        <div class="scan-footer"><button id="history-close" class="mobile-quiet" type="button" autofocus>Schließen</button></div>
+      </dialog>
+    </section>
+    <p id="install-help" class="android-hint android-install-help" role="status" hidden></p>
+  </main>
+  <noscript>Aktiviere JavaScript, um Dateien zu teilen.</noscript>
+</body>
+</html>

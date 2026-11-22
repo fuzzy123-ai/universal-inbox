@@ -1,0 +1,4 @@
+[Pod]
+PodName=ui-pilot-paperless
+Network=ui-pilot-paperless.network
+PublishPort=127.0.0.1:18766:8000

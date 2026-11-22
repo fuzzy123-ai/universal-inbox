@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "origin_repository": "Predecessor code maintained by the project authors",
+  "license": "AGPL-3.0-or-later; source LICENSE preserved",
+  "files": [
+    {
+      "destination_path": "src/universal_inbox/core/universal_inbox_file_types.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "src/universal_inbox/core/universal_inbox_extraction.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "src/universal_inbox/core/pdf_extraction.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "src/universal_inbox/core/universal_inbox_ocr.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "src/universal_inbox/core/universal_inbox_policy.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "src/universal_inbox/core/universal_inbox_routing.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "src/universal_inbox/core/universal_inbox_placement.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "src/universal_inbox/core/universal_inbox_discovery.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "LICENSE",
+      "transformation": "Standalone package imports for tests; original license and routing configuration preserved."
+    },
+    {
+      "destination_path": "src/universal_inbox/config/universal_inbox_routing_rules.json",
+      "transformation": "Standalone package imports for tests; original license and routing configuration preserved."
+    },
+    {
+      "destination_path": "tests/test_core_file_types.py",
+      "transformation": "Standalone package imports for tests; original license and routing configuration preserved."
+    },
+    {
+      "destination_path": "tests/test_core_routing.py",
+      "transformation": "Standalone package imports for tests; original license and routing configuration preserved."
+    },
+    {
+      "destination_path": "tests/test_core_placement.py",
+      "transformation": "Standalone package imports for tests; original license and routing configuration preserved."
+    }
+  ],
+  "third_party_web_assets": [
+    {
+      "name": "PDF.js",
+      "version": "6.5.438",
+      "upstream": "https://github.com/mozilla/pdf.js/releases/tag/v6.5.438",
+      "artifact": "pdfjs-dist@6.5.438",
+      "artifact_sha256": "7461aefcd27c4ef0dd76f9ca5760f09466eb6b3f934432670c12132e7b3d6faa",
+      "destination": "src/universal_inbox/web/vendor/pdfjs/",
+      "scope": "Unmodified legacy main and worker, character maps, PDFium standard fonts and JS-only decoders. Four Liberation Sans fallbacks were replaced with unmodified OFL-licensed upstream release files.",
+      "font_replacement": {
+        "name": "Liberation Sans",
+        "version": "2.1.5",
+        "license": "OFL-1.1",
+        "upstream": "https://github.com/liberationfonts/liberation-fonts/releases/tag/2.1.5",
+        "artifact_url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+        "artifact_sha256": "7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0",
+        "files": {
+          "LiberationSans-Regular.ttf": "76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8",
+          "LiberationSans-Italic.ttf": "e5bae5c4cde31f22142753855f4f8fb86da6ff39955ed3c0a11248b0d16948b0",
+          "LiberationSans-Bold.ttf": "788abee4c806d660e8aee46689dd8540cd4bb98da03dcc9d171ce3efd99a9173",
+          "LiberationSans-BoldItalic.ttf": "698da70fc191cc5f33ad4d6d3fe830fe4624b898ea2e3169955928b7c491f1ee"
+        }
+      }
+    }
+  ],
+  "bundled_fonts": [
+    {
+      "origin_package": "@fontsource/barlow@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/barlow/-/barlow-5.3.0.tgz",
+      "source_path": "package/files/barlow-latin-400-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/barlow-400.woff2",
+      "sha256": "b0a8ad37ac45f5fb22ced461576db72e44e295107aad7a9c8a7a4bad728fd03b",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-barlow.txt"
+    },
+    {
+      "origin_package": "@fontsource/barlow@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/barlow/-/barlow-5.3.0.tgz",
+      "source_path": "package/files/barlow-latin-500-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/barlow-500.woff2",
+      "sha256": "cd759df8ef9efc98fee14307b4eb5ba27f08b1f8f2f3ad2872432e25c89907a8",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-barlow.txt"
+    },
+    {
+      "origin_package": "@fontsource/barlow@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/barlow/-/barlow-5.3.0.tgz",
+      "source_path": "package/files/barlow-latin-600-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/barlow-600.woff2",
+      "sha256": "4b52ddd4836b592df0e4832b8286956883cdc651b015126bdd18f184b7f90cc3",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-barlow.txt"
+    },
+    {
+      "origin_package": "@fontsource/barlow-condensed@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/barlow-condensed/-/barlow-condensed-5.3.0.tgz",
+      "source_path": "package/files/barlow-condensed-latin-500-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/barlow-condensed-500.woff2",
+      "sha256": "460f141ec8f6c9a1516bfd2bd9fe71656246d7a9d04a0955faf53158d8970c4c",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-barlow-condensed.txt"
+    },
+    {
+      "origin_package": "@fontsource/barlow-condensed@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/barlow-condensed/-/barlow-condensed-5.3.0.tgz",
+      "source_path": "package/files/barlow-condensed-latin-600-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/barlow-condensed-600.woff2",
+      "sha256": "215a93c696f442034a46fbb382958f753fda60e30490683aeea6b235fcbb2b66",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-barlow-condensed.txt"
+    },
+    {
+      "origin_package": "@fontsource/barlow-condensed@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/barlow-condensed/-/barlow-condensed-5.3.0.tgz",
+      "source_path": "package/files/barlow-condensed-latin-700-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/barlow-condensed-700.woff2",
+      "sha256": "3787a5a419171630e6890cfa47c4da067474d005cd0ff8dc11ec090fdc3ee2b8",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-barlow-condensed.txt"
+    },
+    {
+      "origin_package": "@fontsource/dm-mono@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/dm-mono/-/dm-mono-5.3.0.tgz",
+      "source_path": "package/files/dm-mono-latin-400-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/dm-mono-400.woff2",
+      "sha256": "e1896b13b2b1bb112fac2f9571bd6c40e118746e77a4511edbf43fbb41bf3e1e",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-dm-mono.txt"
+    },
+    {
+      "origin_package": "@fontsource/dm-mono@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/dm-mono/-/dm-mono-5.3.0.tgz",
+      "source_path": "package/files/dm-mono-latin-500-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/dm-mono-500.woff2",
+      "sha256": "9964608a849396bd00c4bfd7034afe03486469dcf20b4f6b8cbdfdd310369951",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-dm-mono.txt"
+    }
+  ],
+  "design_reference": {
+    "name": "Universal Inbox",
+    "source": "Original project design and application assets"
+  },
+  "original_components": [
+    {
+      "destination": "ops/debian/photo-dedup",
+      "origin": "Original project implementation",
+      "license": "AGPL-3.0-or-later",
+      "scope": "Optional rootless Podman single-account photo deduplication, private 24-hour quarantine, recovery and archive import. Uses Nextcloud Files/Lock/Tag/event interfaces and scoped read-only shares/album queries; no bundled third-party source.",
+      "api_references": [
+        "https://docs.nextcloud.com/server/stable/developer_manual/basics/events.html",
+        "https://github.com/nextcloud/server/tree/stable32/lib/private/Files"
+      ],
+      "files": {
+        "core.php": "625fdaa10215368a4e35c0926b7818362624c0b98a743d5b8ad303c62fc9942a",
+        "entry.php": "5b650f347ec92fb002312d5a8cdead809e7646db4906425af17c20ee1dac5a8b",
+        "worker.py": "024e0d2978d08674f289dcbc9de5fcb82008ec8bbfee539b3de76cf207bcd200",
+        "inbox-photo-dedup.service": "2c974d4debc40e1f383d8b352d0c440066fc515008560f400af21daa634b853e",
+        "inbox-photo-dedup.timer": "9d15a8db79f449df23ee7d6704381cc2a8658cdc49082c2d6d33583728ae7953",
+        "README.md": "f0a8209e8a1aef582cab03c7bc0e1cc024573d66b2b1a50221bad27a8ad051e1"
+      }
+    }
+  ]
+}

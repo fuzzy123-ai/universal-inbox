@@ -1,0 +1,9 @@
+[Container]
+Image=docker.io/gotenberg/gotenberg:8.38
+Pull=never
+Pod=ui-pilot-paperless.pod
+ContainerName=ui-pilot-gotenberg
+Exec=gotenberg --chromium-disable-javascript=true --chromium-allow-list=^file:///tmp/.*
+
+[Service]
+Restart=on-failure

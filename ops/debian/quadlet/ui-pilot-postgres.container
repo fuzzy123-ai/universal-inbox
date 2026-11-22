@@ -1,0 +1,15 @@
+[Container]
+Image=docker.io/library/postgres:18
+Pull=never
+Pod=ui-pilot-paperless.pod
+ContainerName=ui-pilot-postgres
+Environment=POSTGRES_DB=paperless POSTGRES_USER=paperless
+Secret=ui-pilot-db,type=env,target=POSTGRES_PASSWORD
+Volume=ui-pilot-postgres-data:/var/lib/postgresql
+HealthCmd=pg_isready -h 127.0.0.1 -U paperless -d paperless
+HealthInterval=5s
+Notify=healthy
+
+[Service]
+Restart=on-failure
+TimeoutStartSec=180

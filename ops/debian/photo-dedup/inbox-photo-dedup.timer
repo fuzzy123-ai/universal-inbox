@@ -1,0 +1,12 @@
+[Unit]
+Description=Check new camera and imported photo duplicates every five minutes
+
+[Timer]
+OnBootSec=3min
+OnActiveSec=15s
+OnUnitInactiveSec=5min
+AccuracySec=5s
+Unit=inbox-photo-dedup.service
+
+[Install]
+WantedBy=timers.target

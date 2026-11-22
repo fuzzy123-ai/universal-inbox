@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "universal-inbox"
+version = "0.1.0"
+description = "Private, local intake for arbitrary files"
+requires-python = ">=3.12"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/font-*.txt"]
+dependencies = [
+    "fastapi==0.136.3",
+    "uvicorn==0.49.0",
+    "httpx==0.28.1",
+]
+
+[project.optional-dependencies]
+test = ["pytest==9.0.3", "trustme==1.2.1", "PyJWT[crypto]==2.15.1"]
+cloudflare-access = ["PyJWT[crypto]==2.15.1"]
+desktop-build = ["pyinstaller==6.22.3"]
+extraction = ["pypdf==6.21.4"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+universal_inbox = ["config/*.json", "web/*", "web/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

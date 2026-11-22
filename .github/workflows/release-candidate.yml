@@ -1,0 +1,76 @@
+name: Windows release candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version at the matching vVERSION tag
+        required: true
+        type: string
+      privacy_source_sha256:
+        description: Source SHA-256 approved after manual privacy review
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Validate release inputs
+        id: inputs
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_PRIVACY_SHA256: ${{ inputs.privacy_source_sha256 }}
+        run: |
+          if ($env:RELEASE_VERSION -cnotmatch '\A(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}\z' -or
+              $env:RELEASE_PRIVACY_SHA256 -cnotmatch '\A[0-9a-f]{64}\z') {
+            throw 'Invalid release inputs'
+          }
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "version=$env:RELEASE_VERSION"
+
+      - name: Check out the release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/v${{ steps.inputs.outputs.version }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Build and test in an isolated workspace
+        id: build
+        shell: pwsh
+        env:
+          UNIVERSAL_INBOX_RELEASE_CI: '1'
+          RELEASE_VERSION: ${{ steps.inputs.outputs.version }}
+          RELEASE_PRIVACY_SHA256: ${{ inputs.privacy_source_sha256 }}
+        run: |
+          $outputDir = Join-Path $env:RUNNER_TEMP 'universal-inbox-release'
+          New-Item -ItemType Directory -Path $outputDir -ErrorAction Stop | Out-Null
+          python scripts/release.py build --version $env:RELEASE_VERSION `
+            --privacy-source-sha256 $env:RELEASE_PRIVACY_SHA256 --output-dir $outputDir
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate gates failed' }
+          $candidate = Join-Path $outputDir "candidate-$env:RELEASE_VERSION"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "candidate=$candidate"
+
+      - name: Upload the finished candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: universal-inbox-candidate-${{ steps.inputs.outputs.version }}
+          path: ${{ steps.build.outputs.candidate }}
+          if-no-files-found: error
+          retention-days: 14

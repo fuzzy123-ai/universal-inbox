@@ -262,6 +262,57 @@ def test_stream_cannot_read_replacement_or_in_place_mutation(catalogue):
             next(accepted.chunks())
 
 
+def freeze_catalogue_timestamps(monkeypatch):
+    fingerprint = downloads._fingerprint
+
+    def stable_timestamps(info):
+        return (*fingerprint(info)[:-2], None, None)
+
+    monkeypatch.setattr(downloads, "_fingerprint", stable_timestamps)
+
+
+def test_catalogue_rechecks_bytes_when_timestamps_stay_unchanged(catalogue, monkeypatch):
+    freeze_catalogue_timestamps(monkeypatch)
+    root, approval, _, directory, _ = catalogue
+    server = downloads.Downloads(root, approval)
+    checked = server.open(LATEST)
+    assert checked is not None
+    with checked.pins:
+        assert checked.data
+    (directory / EXE).write_bytes(b"x" * len(WINDOWS_BYTES))
+    assert server.open(LATEST) is None
+    assert server.open(PREFIX + EXE) is None
+
+
+@pytest.mark.parametrize("completed_blocks", [0, 1])
+def test_stream_checks_bytes_when_timestamps_stay_unchanged(catalogue, monkeypatch, completed_blocks):
+    freeze_catalogue_timestamps(monkeypatch)
+    monkeypatch.setattr(downloads, "CHUNK_BYTES", 8)
+    root, approval, _, directory, _ = catalogue
+    server = downloads.Downloads(root, approval)
+    accepted = server.open(PREFIX + EXE)
+    assert accepted is not None
+    with accepted.pins:
+        blocks = accepted.chunks()
+        offset = completed_blocks * downloads.CHUNK_BYTES
+        if completed_blocks:
+            assert next(blocks) == WINDOWS_BYTES[:offset]
+
+        def mutate():
+            with (directory / EXE).open("r+b") as file:
+                file.seek(offset)
+                file.write(b"x")
+
+        if os.name == "nt":
+            with pytest.raises(PermissionError):
+                mutate()
+            assert b"".join(blocks) == WINDOWS_BYTES[offset:]
+        else:
+            mutate()
+            with pytest.raises(downloads.CatalogueUnavailable):
+                next(blocks)
+
+
 @pytest.mark.parametrize("args", [
     ["--downloads-dir", "relative"], ["--downloads-manifest-sha256", "invalid"],
     ["--downloads-dir", "relative", "--downloads-manifest-sha256", "b" * 64],

@@ -211,7 +211,8 @@ class _CatalogueTree:
         else:
             fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
         try:
-            source = os.fdopen(fd, "rb")
+            # A buffered POSIX handle could return bytes read before a later write.
+            source = os.fdopen(fd, "rb", buffering=-1 if os.name == "nt" else 0)
         except BaseException:
             os.close(fd)
             raise
@@ -232,17 +233,20 @@ def _read(source, limit):
     return payload
 
 
-def _verify_artifact(source, record):
+def _verify_artifact(source, record, block_hashes=None):
     info = os.fstat(source.fileno())
     initial = _state(info, directory=False)
     require(info.st_size == record["size"])
     digest = sha256()
     remaining = record["size"]
     while remaining:
-        chunk = source.read(min(CHUNK_BYTES, remaining))
-        require(chunk)
+        length = min(CHUNK_BYTES, remaining)
+        chunk = source.read(length)
+        require(len(chunk) == length)
         digest.update(chunk)
-        remaining -= len(chunk)
+        if block_hashes is not None:
+            block_hashes.append(sha256(chunk).digest())
+        remaining -= length
     require(digest.hexdigest() == record["sha256"] and _state(os.fstat(source.fileno()), directory=False) == initial)
     source.seek(0)
 
@@ -255,16 +259,22 @@ class Download:
     data: bytes | None = None
     source: BinaryIO | None = None
     fingerprint: tuple | None = None
+    block_hashes: tuple[bytes, ...] | None = None
 
     def chunks(self):
         remaining = self.size
+        index = 0
         while remaining:
             try:
-                chunk = self.source.read(min(CHUNK_BYTES, remaining))
-                require(chunk and _state(os.fstat(self.source.fileno()), directory=False) == self.fingerprint)
+                length = min(CHUNK_BYTES, remaining)
+                chunk = self.source.read(length)
+                require(len(chunk) == length and _state(os.fstat(self.source.fileno()), directory=False) == self.fingerprint)
+                if self.block_hashes is not None:
+                    require(sha256(chunk).digest() == self.block_hashes[index])
             except (CatalogueUnavailable, OSError):
                 raise CatalogueUnavailable() from None
-            remaining -= len(chunk)
+            remaining -= length
+            index += 1
             yield chunk
 
 
@@ -314,25 +324,27 @@ class Downloads:
         snapshot = tree.verify_paths()
         require(self._verified is None or self._verified == snapshot)
 
-        # Windows ctime can be creation time. Denying writes while handles are open
-        # and rehashing on each Windows request also detects edits between requests.
-        if self._verified is None or os.name == "nt":
-            sums = "".join(f"{record['sha256']}  {record['name']}\n" for record in approved["artifacts"][:-1]).encode("ascii")
-            sums_file, _ = sources[SUMS]
-            require(_read(sums_file, len(sums)) == sums)
-            sums_file.seek(0)
-            for record in approved["artifacts"]:
-                source, _ = sources[record["name"]]
-                _verify_artifact(source, record)
-            require(tree.verify_paths() == snapshot)
-            self._verified = snapshot
+        # Same-size writes can leave file timestamps unchanged. Verify the full
+        # catalogue on each open and authenticate blocks again as POSIX streams them.
+        name = path[len(prefix):] if path.startswith(prefix) else None
+        block_hashes = [] if os.name != "nt" and name in sources else None
+        sums = "".join(f"{record['sha256']}  {record['name']}\n" for record in approved["artifacts"][:-1]).encode("ascii")
+        sums_file, _ = sources[SUMS]
+        require(_read(sums_file, len(sums)) == sums)
+        sums_file.seek(0)
+        for record in approved["artifacts"]:
+            artifact_name = record["name"]
+            source, _ = sources[artifact_name]
+            _verify_artifact(source, record, block_hashes if name == artifact_name else None)
+        require(tree.verify_paths() == snapshot)
+        self._verified = snapshot
 
         if path == LATEST_PATH:
             data = (json.dumps(approved, sort_keys=True, separators=(",", ":")) + "\n").encode("ascii")
             return Download(pins.pop_all(), len(data), data=data)
-        name = path[len(prefix):]
         if name == MANIFEST:
             return Download(pins.pop_all(), len(manifest), name=name, data=manifest)
         source, fingerprint = sources[name]
         size = next(record["size"] for record in approved["artifacts"] if record["name"] == name)
-        return Download(pins.pop_all(), size, name=name, source=source, fingerprint=fingerprint)
+        return Download(pins.pop_all(), size, name=name, source=source, fingerprint=fingerprint,
+                        block_hashes=tuple(block_hashes) if block_hashes is not None else None)

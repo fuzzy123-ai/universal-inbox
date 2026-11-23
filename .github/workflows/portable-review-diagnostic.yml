@@ -1,0 +1,47 @@
+name: Portable smoke diagnostic for v0.1.3
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-smoke:
+    if: ${{ github.event.repository.private == true }}
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Check out the reviewed diagnostic
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: diagnostic
+          persist-credentials: false
+
+      - name: Check out the pinned v0.1.3 release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 514550e76e65bf372b586b81d8c017bea094d076
+          path: release-source
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Diagnose the portable smoke gate
+        shell: pwsh
+        env:
+          UNIVERSAL_INBOX_RELEASE_CI: '1'
+        run: |
+          python -I -B diagnostic/scripts/portable_review_diagnostic.py release-source
+          exit $LASTEXITCODE

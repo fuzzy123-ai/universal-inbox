@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import secrets
 import sqlite3
 import stat
 from threading import Event, Thread
@@ -46,10 +47,35 @@ def read_json(response, limit=65536, *, deadline=None):
         raise PaperlessProtocolError() from exc
 
 
+def bound_account(token, filename):
+    """Optional private operator binding, invalidated when the service token changes."""
+    try:
+        fd = os.open(filename, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as handle:
+            info = os.fstat(handle.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                return None
+            raw = handle.read(1025)
+        if len(raw) > 1024:
+            return None
+        data = json.loads(raw)
+        if (type(data) is not dict or set(data) != {"username", "token_sha256"}
+                or not isinstance(data["username"], str) or not re.fullmatch(r"[\w.@+ -]{1,150}", data["username"])
+                or not isinstance(data["token_sha256"], str) or not re.fullmatch("[a-f0-9]{64}", data["token_sha256"])):
+            return None
+        if not secrets.compare_digest(data["token_sha256"], hashlib.sha256(token.encode("ascii")).hexdigest()):
+            return None
+        return data["username"]
+    except (OSError, ValueError, TypeError, RecursionError):
+        return None
+
+
 class Paperless:
-    def __init__(self, token, *, transport, base_url="http://127.0.0.1:18766"):
+    def __init__(self, token, *, transport, base_url="http://127.0.0.1:18766", account_identity=None):
         if not re.fullmatch("[a-f0-9]{40}", token):
             raise ValueError("invalid Paperless token")
+        self._identity = (0, None)
+        self._bound_identity = account_identity
         self.client = httpx.Client(
             base_url=base_url,
             headers={
@@ -71,7 +97,29 @@ class Paperless:
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
                 raise ValueError("Paperless token file permissions")
             token = handle.read(81).strip().decode("ascii")
-        return cls(token, transport=httpx.HTTPTransport(uds=str(socket), retries=0, trust_env=False))
+        return cls(token, transport=httpx.HTTPTransport(uds=str(socket), retries=0, trust_env=False),
+                   account_identity=bound_account(token, socket.parent / "account-identity.json"))
+
+    def identity(self):
+        """Project only the authenticated token owner's username; never a user list."""
+        until, username = self._identity
+        if monotonic() < until:
+            return username
+        username = None
+        try:
+            with self.client.stream("GET", "/api/ui_settings/", timeout=httpx.Timeout(2, connect=1)) as response:
+                if response.status_code == 200:
+                    data = read_json(response, limit=16384, deadline=monotonic() + 2)
+                    value = data["user"].get("username") if isinstance(data, dict) and isinstance(data.get("user"), dict) else None
+                    if isinstance(value, str) and re.fullmatch(r"[\w.@+ -]{1,150}", value):
+                        username = value
+                elif response.status_code == 403:
+                    # No additional API rights: a local token-owner binding may supply the name.
+                    username = self._bound_identity
+        except (httpx.RequestError, OSError, ValueError, PaperlessProtocolError, RecursionError):
+            pass
+        self._identity = (monotonic() + (60 if username else 10), username)
+        return username
 
     def close(self):
         self.client.close()

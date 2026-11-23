@@ -310,11 +310,14 @@ async function localFlow(page, localFolder, writes) {
   await row(page, first).getByText("Ziel: Ziel/Erste.txt", {exact: true}).waitFor();
   await file(page, first).click();
   await page.locator(".import-preview").getByText("Wähle den Ordner erneut", {exact: false}).waitFor();
+  // Exercise the small-folder fallback here; the paged directory API has its own 55k suite.
+  await page.evaluate(() => { window.showDirectoryPicker = undefined; });
+  page.once("dialog", dialog => dialog.accept());
   const choose = page.waitForEvent("filechooser");
   await review(page).getByRole("button", {name: "Ordner erneut wählen", exact: true}).click();
   await (await choose).setFiles(localFolder);
   await text.waitFor();
-  assert.equal(writes.folders[1].source, await review(page).getByLabel("Quelle", {exact: true}).inputValue());
+  assert.equal(writes.folders.length, 1); // Reattachment must not republish decisions.
   await row(page, first).getByText("Ziel: Ziel/Erste.txt", {exact: true}).waitFor();
 
   step = "Konkurrierende Entscheidung";
@@ -339,15 +342,21 @@ async function dropFlow(page, writes) {
   step = "Gemischter Ordnerdrop auf Dateiliste";
   await page.getByRole("button", {name: "Alle Dateien", exact: true}).click();
   await drop(page, "#library", {folder: "Gemischt", loose: ["Mit-Ordner.txt"]});
+  await page.locator("#feedback").filter({hasText: "einen einzelnen Ordner"}).waitFor();
+  await drop(page, "#library", {folder: "Gemischt"});
+  await page.locator(".local-folder-dialog input").check();
+  await page.locator(".local-folder-dialog").getByRole("button", {name: "1 Datei sichten"}).click();
   await status(page, "Ordnerliste gespeichert.");
   await file(page, "Gemischt/Ordnerdatei.txt").click();
   await page.locator(".import-preview pre").filter({hasText: "Text aus dem Ordner"}).waitFor();
-  await file(page, "Mit-Ordner.txt").waitFor();
+  assert.equal(await file(page, "Mit-Ordner.txt").count(), 0);
   assert.equal(writes.uploads, 0);
   assert.equal(writes.folders.at(-1).source, undefined);
 
   step = "Ordnerdrop auf Vorschau";
   await drop(page, ".import-preview", {folder: "Vorschau-Drop"});
+  await page.locator(".local-folder-dialog input").check();
+  await page.locator(".local-folder-dialog").getByRole("button", {name: "1 Datei sichten"}).click();
   await status(page, "Ordnerliste gespeichert.");
   await file(page, "Vorschau-Drop/Ordnerdatei.txt").click();
   await page.locator(".import-preview pre").waitFor();
@@ -356,9 +365,14 @@ async function dropFlow(page, writes) {
   step = "Unvollständige und leere Ordner";
   const folderWrites = writes.folders.length;
   await drop(page, ".import-preview", {folder: "Defekt", loose: ["Kein-Fallback.txt"], incomplete: true});
-  await status(page, "nicht vollständig gelesen");
+  await page.locator("#feedback").filter({hasText: "einen einzelnen Ordner"}).waitFor();
+  await drop(page, ".import-preview", {folder: "Defekt", incomplete: true});
+  await page.locator(".local-folder-dialog [role='status']").filter({hasText: "konnte nicht gelesen"}).waitFor();
+  await page.locator(".local-folder-dialog").getByRole("button", {name: "Abbrechen"}).click();
   await drop(page, ".import-preview", {folder: "Leer", empty: true});
-  await status(page, "keine lesbaren Dateien");
+  await page.locator(".local-folder-dialog [role='status']").filter({hasText: "Keine weiteren Einträge"}).waitFor();
+  assert.equal(await page.locator(".local-folder-dialog").getByRole("button", {name: "Auswahl sichten"}).isDisabled(), true);
+  await page.locator(".local-folder-dialog").getByRole("button", {name: "Abbrechen"}).click();
   assert.equal(writes.folders.length, folderWrites);
   assert.equal(writes.uploads, 0);
 

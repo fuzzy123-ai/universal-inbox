@@ -15,6 +15,8 @@ def test_receipt_tracks_actual_confirmations_and_projects_only_paperless_summary
 
     def provider(request):
         calls.append((request.method, request.url.path))
+        if request.url.path == "/api/ui_settings/":
+            return httpx.Response(200, json={"user": {"username": "fixture-import"}})
         if request.url.path == "/api/documents/42/":
             assert request.url.params["fields"] == "id,title,tags"
             return httpx.Response(200, json={
@@ -49,7 +51,7 @@ def test_receipt_tracks_actual_confirmations_and_projects_only_paperless_summary
             assert client.get("/api/connections?activity=1", headers=auth).json()["connections"]["paperless"]["activity"] == {
                 "pending": 1, "attention": 0, "confirmed": 0,
             }
-            assert calls == []
+            assert calls == [("GET", "/api/ui_settings/")]
             with store._connect() as db:
                 store._enqueue_nextcloud(db, item["id"])
             assert client.get(root + "/receipt", headers=auth).json()["receipt"]["nextcloud"] == {"state": "pending", "at": None}
@@ -58,7 +60,7 @@ def test_receipt_tracks_actual_confirmations_and_projects_only_paperless_summary
             store.finish_paperless(item["id"], "submitting", "archived", document_id=42)
             summary = client.get(root + "/paperless/summary", headers=auth).json()["summary"]
             assert summary == {"title": "Abnahme heute", "tags": ["Rechnung", "Projekt"]}
-            assert calls == [("GET", "/api/documents/42/"), ("GET", "/api/tags/")]
+            assert calls == [("GET", "/api/ui_settings/"), ("GET", "/api/documents/42/"), ("GET", "/api/tags/")]
             tag_access = False
             assert client.get(root + "/paperless/summary", headers=auth).json() == {
                 "summary": {"title": "Abnahme heute", "tags": [], "tags_unavailable": True},

@@ -1,5 +1,7 @@
 # Self-hosting Universal Inbox
 
+The connections view identifies service credentials separately from personal browser logins. Paperless reads only `user.username` from `GET /api/ui_settings/`. A denied response does not trigger a user enumeration or a permission grant. For a socket deployment with deliberately restricted service permissions, the operator may place a private `account-identity.json` beside `paperless.sock`. It must be a regular owner-only file with exactly `username` and `token_sha256`, populated from a trusted token-owner lookup. Its binding is compared internally with the loaded service token; a different token invalidates the name. Do not log or publish the sidecar. Authentication failures still show an unavailable identity. This is display metadata, not an account or permission change.
+
 The application has three entry points. The default command opens a single-user session on loopback. A private HTTPS listener accepts Android uploads in a trusted LAN. A separate authenticated Unix socket can serve the Android app through a protected Cloudflare tunnel in a rootless Podman deployment. Keep the main owner API on loopback in all cases.
 
 ## Private Podman deployment on Debian

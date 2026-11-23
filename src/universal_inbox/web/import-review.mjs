@@ -830,7 +830,28 @@ export function createImportReview({container, request, onPickFolder, announce})
       references.set(path, file);
       return {path, size_bytes: file.size, last_modified: file.lastModified};
     });
-    const data = {name, files: metadata, ...(refresh ? {source: refresh} : {})};
+    if (refresh) {
+      // Reopening grants local preview handles; it must never republish a subset.
+      const snapshot = catalog;
+      await run("Lokale Vorschauen werden verbunden ...", "Die Auswahl passt nicht zur gespeicherten Sichtung.", async signal => {
+        const attached = cachedFolder?.source === refresh ? new Map(cachedFolder.files) : new Map();
+        let matched = 0;
+        for (const item of snapshot.items) {
+          const file = references.get(item.path);
+          if (!file || file.size !== item.size_bytes) continue;
+          const bytes = new TextEncoder().encode(file.size + ":" + file.lastModified);
+          const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), value => value.toString(16).padStart(2, "0")).join("");
+          signal.throwIfAborted();
+          if (hash !== item.revision) continue;
+          attached.set(item.id, {file, revision: item.revision}); matched++;
+        }
+        if (!matched || catalog !== snapshot) throw new Error("import_conflict");
+        cachedFolder = {source: refresh, files: attached};
+        showStatus(matched + " lokale Vorschauen verbunden. Gespeicherte Entscheidungen bleiben erhalten.", "saved");
+      });
+      return;
+    }
+    const data = {name, files: metadata};
     if (new TextEncoder().encode(JSON.stringify(data)).byteLength > metadataLimit) {
       showStatus("Die Ordnerliste ist zu groß. Wähle einen kleineren Ordner.", "error");
       return;

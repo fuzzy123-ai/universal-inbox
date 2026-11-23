@@ -276,8 +276,12 @@ def gate_commands(python):
     ]
     for gate in ("import_review", "filesystem_review", "nextcloud_review"):
         harness = "tests/" + gate.replace("_", "-") + ".e2e.cjs"
-        commands.append((gate, [[node, harness, "--browser=" + engine, "--skip-screenshots"]
-                               for engine in ("chromium", "firefox", "webkit")]))
+        checks = [[node, harness, "--browser=" + engine, "--skip-screenshots"]
+                  for engine in ("chromium", "firefox", "webkit")]
+        if gate == "import_review":
+            checks.extend([[node, "tests/local-folder.e2e.cjs", "--browser=" + engine]
+                           for engine in ("chromium", "firefox", "webkit")])
+        commands.append((gate, checks))
     return commands
 
 

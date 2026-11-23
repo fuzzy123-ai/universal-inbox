@@ -187,6 +187,8 @@ function loseSession() {
   if (indicatorsTimer) clearInterval(indicatorsTimer);
   if (backendTimer) clearInterval(backendTimer);
   sessionController.abort();
+  localFolderPreparation?.close();
+  localFolderPreparation = null;
   importReview?.clear();
   importReview = null;
   pickedImportSource = "";
@@ -799,6 +801,8 @@ function renderConnectionSettings(focus = "") {
       section.append(node("p", "service-note", "Die gespeicherten Einstellungen konnten nicht geöffnet werden."));
     }
     const details = [];
+    if (config.username) details.push(["Dienstkonto", config.username]);
+    else if (["active", "server_managed"].includes(config.state)) details.push(["Dienstkonto", "Benutzer derzeit nicht ermittelbar"]);
     if (config.folder) details.push(["Zielordner", config.folder]);
     if (id === "paperless" && config.mode && config.state !== "disconnected") {
       details.push(["Archivierung", config.mode === "automatic" ? "Automatisch" : "Manuell"]);
@@ -1092,7 +1096,7 @@ function renderCapabilities() {
   byId("add-files").disabled = !token;
   byId("import-nav").hidden = !canReviewImports();
   byId("add-folder").disabled = !canReviewImports();
-  byId("add-folder").hidden = !canReviewImports() || !("webkitdirectory" in byId("folder-picker"));
+  byId("add-folder").hidden = !canReviewImports() || !(typeof window.showDirectoryPicker === "function" || "webkitdirectory" in byId("folder-picker"));
   byId("drop-ready-message").textContent = canReviewImports() ? "Dateien einwerfen oder Ordner zur Sichtung ablegen." : "Dateien hier ablegen.";
   byId("detail-connections").replaceChildren(...connectorRows());
   renderRules();
@@ -1243,6 +1247,9 @@ function renderIndicators() {
     existing.delete(name);
     link.firstElementChild.dataset.tone = tone;
     link.title = name + " · " + label;
+    let detail = link.querySelector(".indicator-detail");
+    if (!detail) { detail = node("span", "indicator-detail"); detail.setAttribute("role", "tooltip"); link.append(detail); }
+    detail.textContent = label;
     link.setAttribute("aria-label", link.title);
   }
   for (const entry of existing.values()) entry.remove();
@@ -1259,7 +1266,8 @@ function updateProviderIndicators(configs = providerConfigs) {
     const [tone, status] = backendStatus === "unavailable" ? ["busy", "Über die Inbox derzeit nicht prüfbar"] :
       ["profile_changed", "storage_unavailable"].includes(config.state) ? ["error", connectionStates[config.state]] :
       (providerStates[reachability] || ["busy", "Dienstzugang wird geprüft"]);
-    return [[connectorLabels[id][0], tone, status, "service-" + id]];
+    const account = config.username ? "Dienstkonto: " + config.username : "Dienstbenutzer derzeit nicht ermittelbar";
+    return [[connectorLabels[id][0], tone, account + " \u00b7 " + status, "service-" + id]];
   });
   renderIndicators();
 }
@@ -2866,21 +2874,35 @@ function explainDisabledFolder() {
     : "Der Status der Ordnersichtung ist noch nicht verfügbar. Warte kurz und lege den Ordner erneut ab.", true);
 }
 
-function pickImportFolder(source = "") {
+let localFolderPreparation;
+async function prepareLocalFolder(handle, source = "") {
+  const {openLocalFolder} = await import("./local-folder.mjs");
+  if (!canReviewImports()) return;
+  localFolderPreparation?.close();
+  localFolderPreparation = openLocalFolder(handle, {source, onReview: stageImportFolder, onClose: () => { localFolderPreparation = null; }});
+}
+
+async function pickImportFolder(source = "") {
   if (!token) return;
-  if (!canReviewImports()) {
-    explainDisabledFolder();
+  if (!canReviewImports()) { explainDisabledFolder(); return; }
+  if (typeof window.showDirectoryPicker === "function") {
+    try {
+      const handle = await window.showDirectoryPicker({mode: "read"});
+      await prepareLocalFolder(handle, source);
+    } catch (error) {
+      if (error.name !== "AbortError") report(byId("feedback"), "Der Ordner konnte nicht ge\u00f6ffnet werden. Lege ihn alternativ im Fenster ab.", true);
+    }
     return;
   }
   const picker = byId("folder-picker");
   if (!("webkitdirectory" in picker)) {
-    report(byId("feedback"), "Dieser Browser bietet keine Ordnerauswahl. Lege den Ordner im Fenster ab.", true);
+    report(byId("feedback"), "Lege einen einzelnen Ordner im Fenster ab, um ihn lokal zu sichten.", true);
     return;
   }
+  if (!window.confirm("Dieser Browser liest bei der Ordnerauswahl alle Unterordner ein. W\u00e4hle nur einen kleinen Unterordner oder lege einen einzelnen Ordner im Fenster ab, um ihn seitenweise lokal zu sichten. Es wird noch nichts zu Nextcloud hochgeladen. Fortfahren?")) return;
   pickedImportSource = source;
   picker.click();
 }
-
 function loadImportReview() {
   if (!canReviewImports()) return Promise.resolve(null);
   if (importReview) return Promise.resolve(importReview);
@@ -3078,6 +3100,15 @@ async function onDrop(event) {
   }
   if (uncertain) {
     report(byId("feedback"), "Die Dateiauswahl konnte nicht vollständig erkannt werden. Wähle die Dateien oder den Ordner erneut.", true);
+    return;
+  }
+  if (hasDirectories) {
+    if (roots.length !== 1 || !roots[0].entry?.isDirectory || incomplete) {
+      report(byId("feedback"), "Lege bitte einen einzelnen Ordner zur lokalen Vorbereitung ab. Einzelne Dateien kannst du separat einwerfen.", true);
+      return;
+    }
+    try { await prepareLocalFolder(roots[0].entry); }
+    catch { report(byId("feedback"), "Die lokale Vorbereitung konnte nicht ge\u00f6ffnet werden. Versuche es erneut.", true); }
     return;
   }
   readingDrop = true;

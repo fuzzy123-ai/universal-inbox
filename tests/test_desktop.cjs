@@ -73,6 +73,8 @@ test("desktop renderer blocks navigation, new windows, remote content and permis
 
   const events = new Map();
   const contents = {
+    isDestroyed() { return false; },
+    getURL() { return origin + "/"; },
     on(name, handler) { events.set(name, handler); },
     setWindowOpenHandler(handler) { this.openWindow = handler; },
     session: {
@@ -86,6 +88,16 @@ test("desktop renderer blocks navigation, new windows, remote content and permis
   restrictWindow({ webContents: contents }, origin);
   assert.deepEqual(contents.openWindow(), { action: "deny" });
   assert.equal(contents.session.permissionCheck(), false);
+  const selected = {fileAccessType: "readable", filePath: path.resolve("fixture-selected"), isDirectory: true};
+  assert.equal(contents.session.permissionCheck(null, "fileSystem", origin, selected), true);
+  assert.equal(contents.session.permissionCheck(contents, "fileSystem", origin, selected), true);
+  assert.equal(contents.session.permissionCheck({}, "fileSystem", origin, selected), false);
+  assert.equal(contents.session.permissionCheck(null, "fileSystem", "https://example.invalid", selected), false);
+  assert.equal(contents.session.permissionCheck(null, "fileSystem", origin, {...selected, fileAccessType: "writable"}), false);
+  assert.equal(contents.session.permissionCheck(null, "fileSystem", origin, {...selected, filePath: "relative"}), false);
+  contents.session.permissionRequest(contents, "fileSystem", result => assert.equal(result, true), {...selected, isMainFrame: true, requestingUrl: origin + "/"});
+  contents.session.permissionRequest(contents, "fileSystem", result => assert.equal(result, false), {...selected, isMainFrame: false, requestingUrl: origin + "/"});
+  contents.session.permissionRequest(contents, "fileSystem", result => assert.equal(result, false), {...selected, isMainFrame: true, requestingUrl: "https://example.invalid/"});
   contents.session.permissionRequest(null, "camera", result => assert.equal(result, false));
   assert.equal(contents.session.devicePermission(), false);
   contents.session.displayMedia({}, result => assert.deepEqual(result, {}));

@@ -62,8 +62,18 @@ function restrictWindow(window, origin, openProvider) {
   contents.on("will-navigate", event => {
     if (!trustedNavigation(event.url, origin)) event.preventDefault();
   });
-  session.setPermissionCheckHandler(() => false);
-  session.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
+  const trustedRead = details => details?.fileAccessType === "readable"
+    && typeof details.filePath === "string" && path.isAbsolute(details.filePath)
+    && !contents.isDestroyed() && trustedNavigation(contents.getURL(), origin);
+  session.setPermissionCheckHandler((requester, permission, requestingOrigin, details) => {
+    // Electron's File System Access checks have no render-frame requester.
+    if (permission !== "fileSystem" || (requester !== contents && requester !== null) || !trustedRead(details)) return false;
+    try { return new URL(requestingOrigin).origin === origin; } catch { return false; }
+  });
+  session.setPermissionRequestHandler((requester, permission, respond, details) => {
+    respond(permission === "fileSystem" && requester === contents && trustedRead(details)
+      && details.isMainFrame === true && trustedNavigation(details.requestingUrl, origin));
+  });
   session.setDevicePermissionHandler(() => false);
   session.setDisplayMediaRequestHandler((_request, respond) => respond({}));
   session.webRequest.onBeforeRequest((details, respond) => {

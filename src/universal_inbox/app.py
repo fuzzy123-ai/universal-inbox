@@ -132,7 +132,7 @@ def error(code, status):
 
 
 DESKTOP_ASSETS = frozenset({"/desktop/", "/surface.mjs", "/inbox-mark.svg", "/import-review.css",
-                            "/import-review.mjs", "/nextcloud-source.mjs", "/filesystem-source.mjs",
+                            "/import-review.mjs", "/nextcloud-source.mjs", "/filesystem-source.mjs", "/local-folder.mjs",
                             "/office-preview.mjs", "/model-preview.mjs"})
 
 
@@ -354,10 +354,11 @@ def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextclo
 
     def connection_view(name):
         if connections is not None:
-            return connections.view(name)
+            return connections.view(name, include_identity=True)
         managed = paperless if name == "paperless" else nextcloud
         if managed is not None:
             result = {"state": "server_managed"}
+            result["username"] = managed.identity() if name == "paperless" else getattr(managed, "username", None)
             if name == "paperless":
                 result["mode"] = "automatic" if paperless_auto else "manual"
                 result["login_url"] = "http://127.0.0.1:18766/"

@@ -346,7 +346,7 @@ def test_candidate_requires_unchanged_snapshot_and_all_gates(source, tmp_path, m
         assert manifest["gates"] == dict.fromkeys(release.GATES, "passed")
         assert seen[-4:] == ["bundle", "packaged_electron", "portable", "portable_electron"]
         assert seen.count("app_download") == 1
-        assert seen.count("import_review") == seen.count("filesystem_review") == seen.count("nextcloud_review") == 3
+        assert seen.count("import_review") == 6 and seen.count("filesystem_review") == seen.count("nextcloud_review") == 3
 
 
 def write_asar_fixture(path, members):

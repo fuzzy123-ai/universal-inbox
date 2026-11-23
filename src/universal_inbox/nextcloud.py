@@ -41,6 +41,7 @@ class Nextcloud:
             raise ValueError("invalid Nextcloud account")
         if not isinstance(password, str) or not re.fullmatch(r"[A-Za-z0-9-]{15,160}", password):
             raise ValueError("invalid Nextcloud app password")
+        self.username = username
         self.folder = folder
         self.path = f"/remote.php/dav/files/{quote(username, safe='')}/{quote(folder, safe='')}/"
         self.client = httpx.Client(

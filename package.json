@@ -1,6 +1,6 @@
 {
   "name": "universal-inbox",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Private, local intake for arbitrary files",
   "author": "Universal Inbox contributors",
   "license": "AGPL-3.0-or-later",
@@ -8,7 +8,7 @@
   "main": "desktop/main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --test tests/test_desktop.cjs tests/test_watchdog.cjs",
+    "test": "node --test tests/test_desktop.cjs tests/test_watchdog.cjs tests/test_local_folder.cjs",
     "test:browser": "node tests/browser-matrix.e2e.cjs",
     "test:browser:install": "playwright install chromium firefox webkit",
     "build:backend": ".venv\\Scripts\\python.exe scripts\\build_backend.py",

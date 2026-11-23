@@ -71,7 +71,7 @@ def test_connection_api_requires_owner_origin_and_fixed_profile(tmp_path):
         server_managed = Nextcloud(NEXTCLOUD["username"], PASSWORD, transport=httpx.MockTransport(handler))
         try:
             with TestClient(create_app(store, 45999, "local-test-session", nextcloud=server_managed), base_url=HOST) as client:
-                assert view(client, "nextcloud") == {"state": "server_managed", "folder": "Universal Inbox"}
+                assert view(client, "nextcloud") == {"state": "server_managed", "folder": "Universal Inbox", "username": NEXTCLOUD["username"]}
                 assert call(client, "nextcloud", "disconnect").status_code == 403
                 assert call(client, "nextcloud", "test", NEXTCLOUD).status_code == 400
                 assert not calls
@@ -104,16 +104,16 @@ def test_managed_paperless_check_and_personal_login_link(tmp_path):
             app = create_app(store, 45999, "local-test-session", paperless=paperless, paperless_auto=True)
             with TestClient(app, base_url=HOST) as client:
                 assert view(client, "paperless") == {
-                    "state": "server_managed", "mode": "automatic", "login_url": "http://127.0.0.1:18766/",
+                    "state": "server_managed", "mode": "automatic", "login_url": "http://127.0.0.1:18766/", "username": None,
                 }
                 reply = call(client, "paperless", "test")
                 assert reply.status_code == 422
                 assert reply.json()["error"]["code"] == "access_denied"
                 assert "private fixture response" not in reply.text
-                assert paths == ["/api/tasks/", "/api/documents/"]
+                assert paths == ["/api/ui_settings/", "/api/tasks/", "/api/documents/"]
                 reply = client.get("/api/connections/paperless/reachability", headers=AUTH)
                 assert reply.json() == {"status": "access_denied"}
-                assert paths == ["/api/tasks/", "/api/documents/"] * 2
+                assert paths == ["/api/ui_settings/"] + ["/api/tasks/", "/api/documents/"] * 2
     finally:
         paperless.close()
 

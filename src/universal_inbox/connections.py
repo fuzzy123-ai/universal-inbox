@@ -219,6 +219,7 @@ class Connections:
         self._stop = Event()
         self._threads = []
         self._checks = {}
+        self._identities = {}
         for name in ports:
             try:
                 record = self.vault.read(name)
@@ -262,6 +263,27 @@ class Connections:
         record = self._records.get(name)
         return record if record and self._valid_binding(name, record) else None
 
+    def identity(self, name, expected=None):
+        with self._state_lock:
+            record = self._snapshot(name)
+            if record is None or record["state"] != "active" or (expected is not None and record is not expected):
+                return None
+            if name == "nextcloud":
+                return record["binding"]["username"]
+            cached = self._identities.get(name)
+            if cached and cached[0] is record and monotonic() < cached[1]:
+                return cached[2]
+        try:
+            with self.use(name, wait=False) as service:
+                username = service.identity() if service is not None else None
+        except TimeoutError:
+            return None
+        with self._state_lock:
+            if self._snapshot(name) is not record:
+                return None
+            self._identities[name] = (record, monotonic() + (60 if username else 10), username)
+        return username
+
     def mode(self, name):
         with self._state_lock:
             record = self._snapshot(name)
@@ -269,7 +291,7 @@ class Connections:
                 return record["mode"]
             return None
 
-    def view(self, name):
+    def view(self, name, *, include_identity=False):
         if name not in self.ports:
             return {"state": "unavailable"}
         with self._state_lock:
@@ -286,7 +308,9 @@ class Connections:
                 if name == "nextcloud":
                     result.update({key: record["binding"][key] for key in ("folder", "username")})
             result["last_check"] = self._checks.get(name)
-            return result
+        if include_identity and result["state"] == "active":
+            result["username"] = self.identity(name, expected=record)
+        return result
 
     @contextmanager
     def _client(self, name, record):
@@ -407,6 +431,7 @@ class Connections:
                         self._assert_binding(name, old, record)
                     self.vault.write(name, record)
                     self._records[name] = record
+                    self._identities.pop(name, None)
             # Only the generated fixture name is exposed, never an upstream response or credential.
             return {"connection": self.view(name), "fixture": filename}
 

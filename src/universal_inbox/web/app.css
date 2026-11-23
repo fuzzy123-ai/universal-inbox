@@ -22,6 +22,17 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
+.local-folder-dialog { width: min(48rem, calc(100vw - 2rem)); max-height: 90dvh; overflow: auto; background: var(--ground); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.5rem; }
+.local-folder-dialog::backdrop { background: #0009; }
+.local-folder-dialog[open] { display: flex; flex-direction: column; background: var(--raise); }
+.local-folder-dialog > :not(.local-folder-rows) { flex-shrink: 0; }
+.local-folder-dialog > p { max-width: 66ch; }
+.local-folder-crumbs, .local-folder-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: 1rem; }
+.local-folder-rows { max-height: 45dvh; min-height: 0; flex: 1 1 auto; overflow: auto; }
+.local-folder-rows li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 44px; padding-block: .3rem; border-bottom: 1px solid var(--line); }
+.local-folder-rows label { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 44px; cursor: pointer; }
+.local-folder-rows span, .local-folder-rows button { overflow-wrap: anywhere; min-width: 0; }
+
 .intake-fields { grid-column: 1 / -1; min-width: 0; color: var(--ink); }
 .intake-fields summary { display: list-item; cursor: pointer; align-content: center; min-height: 40px; }
 .intake-fields > div { display: grid; gap: .65rem; margin-block: .25rem .75rem; max-width: 44rem; }
@@ -1020,6 +1031,9 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 99px; }
   font: inherit; font-size: .8rem; font-weight: 650; cursor: pointer;
 }
 .indicator-button:hover { background: #314d47; }
+.indicator-button { position: relative; }
+.indicator-detail { display: none; position: absolute; z-index: 30; inset-block-start: calc(100% + .4rem); inset-inline-end: 0; width: max-content; max-width: min(24rem, 80vw); padding: .65rem .8rem; background: var(--raise); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); white-space: normal; text-align: start; font-weight: 400; pointer-events: none; }
+.indicator-button:hover .indicator-detail, .indicator-button:focus-visible .indicator-detail { display: block; }
 .activity-dot {
   display: inline-block; flex: none; width: .62rem; height: .62rem; border-radius: 50%;
   background: #66736f;

@@ -41,7 +41,7 @@ def test_desktop_owner_requires_explicit_verified_cloudflare(tmp_path, access_fi
             assert "Mobiler Eingang" in mobile.text and 'href="/desktop/"' in mobile.text
             assert client.get("/manifest.webmanifest").json()["start_url"]=="/"
             for asset in ("/surface.mjs","/app.js","/app.css","/import-review.css","/inbox-mark.svg","/file-preview.mjs","/office-preview.mjs","/model-preview.mjs",
-                          "/import-review.mjs","/nextcloud-source.mjs","/filesystem-source.mjs"):
+                          "/import-review.mjs","/nextcloud-source.mjs","/filesystem-source.mjs","/local-folder.mjs"):
                 assert client.get(asset, headers=h).status_code==200
 
 def test_remote_owner_upload_and_default_upload_only_are_distinct(tmp_path, access_fixture):

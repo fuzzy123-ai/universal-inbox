@@ -198,7 +198,7 @@ def run(options):
         url = f"http://127.0.0.1:{port}/"
         token = secrets.token_urlsafe(32)
         import_review = None
-        if options.import_review:
+        if options.import_review or options.cloudflare_desktop_owner:
             import_review = ImportReview(store.root / "import-review", demo=options.import_demo,
                                          nextcloud_host=options.import_nextcloud_host, filesystem=filesystem)
             cleanup.callback(import_review.close)
@@ -231,7 +231,7 @@ def run(options):
                          android_web_app=options.android_web_app, intranet=options.intranet,
                          intranet_auth=intranet_auth, mobile_tunnel=options.mobile_tunnel, cleanup=cleanup,
                          cloudflare_access=options.cloudflare_access, import_review=import_review,
-                         downloads=options.downloads)
+                         downloads=options.downloads, cloudflare_desktop_owner=options.cloudflare_desktop_owner)
         if options.intranet is not None:
             start_intranet(app, options.intranet, options.intranet_cert, options.intranet_key, cleanup)
         if options.mobile_tunnel is not None:
@@ -292,6 +292,8 @@ def main():
     parser.add_argument("--pod-mobile-access-team", help="Cloudflare Access team slug for the mobile socket.")
     parser.add_argument("--pod-mobile-access-audience", help="Cloudflare Access application audience for the mobile socket.")
     parser.add_argument("--pod-mobile-access-keys", type=Path, help="Trusted local Cloudflare JWKS snapshot for the mobile socket.")
+    parser.add_argument("--cloudflare-desktop-owner", action="store_true",
+                        help="Enable full owner web UI for an OWNER-ONLY Cloudflare Access policy.")
     parser.add_argument("--intranet-password-window", type=Path)
     parser.add_argument("--init-intranet-password", type=Path,
                         help="Interactively create a new Inbox password verifier file.")
@@ -361,6 +363,8 @@ def main():
             options.intranet = Intranet(options.intranet_bind, options.intranet_port, options.intranet_subnet,
                                         hostname=options.intranet_hostname,
                                         tunnel_peer=options.intranet_tunnel_peer)
+        if options.cloudflare_desktop_owner and options.cloudflare_access is None:
+            raise ValueError()
         if options.android_web_app and options.pod_pilot and options.mobile_tunnel is None:
             raise ValueError()
         if options.paperless_auto and not options.paperless_link:

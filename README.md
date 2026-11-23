@@ -4,6 +4,8 @@
 
 Universal Inbox is a self-hostable drop zone for files, scans, and documents. Use it in your browser, run it as a portable Windows app, or share a file from Android. Start with a private local inbox. Connect Nextcloud for file copies and Paperless-ngx for document archiving when you need them.
 
+The desktop browser and Windows app use the full workspace. Phones use a compact scanner, upload queue and history. The protected desktop web mode requires explicit owner-only setup; see [self-hosting](docs/self-hosting.md#desktop-browser-and-mobile-views-behind-access).
+
 ## What you can do
 
 - **Collect files in one place.** Drop files across the whole window or choose files and folders. Follow upload progress, retry failures, and keep links, notes, or tags with each upload. Identical bytes share one stored original.

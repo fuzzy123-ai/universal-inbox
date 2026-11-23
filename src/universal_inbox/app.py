@@ -131,9 +131,27 @@ def error(code, status):
     return JSONResponse({"error": {"code": code, "message": MESSAGES[code]}}, status_code=status)
 
 
+DESKTOP_ASSETS = frozenset({"/desktop/", "/surface.mjs", "/inbox-mark.svg", "/import-review.css",
+                            "/import-review.mjs", "/nextcloud-source.mjs", "/filesystem-source.mjs",
+                            "/office-preview.mjs", "/model-preview.mjs"})
+
+
+def desktop_api_allowed(path, method):
+    if method in {"GET", "HEAD"}:
+        return path in {"/api/health", "/api/capabilities", "/api/items", "/api/provider-status",
+                        "/api/connections", "/api/intake/paperless-tags", "/api/import/sources",
+                        "/api/import/catalog", "/api/import/preview"} or bool(re.fullmatch(
+            r"/api/items/[0-9a-f]{32}(?:/(?:preview|download|receipt|nextcloud(?:/verify)?|paperless(?:/summary|/preview)?))?", path
+        )) or bool(re.fullmatch(r"/api/connections/(?:nextcloud|paperless)/reachability", path))
+    return method == "POST" and (path in {"/api/items", "/api/import/folders", "/api/import/decisions"} or bool(re.fullmatch(
+        r"/api/items/[0-9a-f]{32}/(?:analyse|paperless)", path
+    )) or bool(re.fullmatch(r"/api/connections/(?:nextcloud|paperless)/test", path)))
+
+
 class LocalBoundary:
     def __init__(self, app, port, token, *, android=False, intranet=None, intranet_auth=None, mobile_tunnel=None,
-                 cloudflare_access=None, downloads=None):
+                 cloudflare_access=None, downloads=None, cloudflare_desktop_owner=False):
+        self.cloudflare_desktop_owner = cloudflare_desktop_owner
         self.app = app
         self.android = android
         self.intranet = intranet
@@ -173,6 +191,8 @@ class LocalBoundary:
         scope = {**scope, "inbox_intranet": lan, "inbox_intranet_origin": intranet_origin,
                  "inbox_access_verified": False, "inbox_access_principal": None}
         expected_origin = intranet_origin.encode("ascii") if lan else self.origin
+        owner_web = bool(access is not None and self.cloudflare_desktop_owner)
+        owner_api = owner_web and desktop_api_allowed(path, method)
         started = False
 
         async def protected_send(message):
@@ -201,17 +221,22 @@ class LocalBoundary:
             response = error("invalid_host", 403)
         elif not lan and (hosts != [self.host] or scope.get("scheme") != "http"):
             response = error("invalid_host", 403)
-        elif mobile_socket and not download_allowed and path not in MOBILE_PAGES and path not in DEVICE_ROUTES and not (
+        elif mobile_socket and not download_allowed and not (owner_web and (path in DESKTOP_ASSETS or owner_api)) and path not in MOBILE_PAGES and path not in DEVICE_ROUTES and not (
             path.startswith(("/vendor/pdfjs/cmaps/", "/vendor/pdfjs/standard_fonts/"))
         ):
             response = error("not_found", 404)
+        elif owner_web and (scope.get("raw_path", path.encode("utf-8")) != path.encode("utf-8")
+                            or (method not in {"GET", "HEAD"} and
+                                (origins != [expected_origin] or
+                                 [value for key, value in headers if key == b"sec-fetch-site"] != [b"same-origin"]))):
+            response = error("invalid_origin", 403)
         elif origins and origins != [expected_origin] and not (
             lan and path == LOGOUT_PATH and method == "POST"
             and origins == [b"null"]
             and [value for name, value in headers if name == b"sec-fetch-site"] == [b"same-origin"]
         ):
             response = error("invalid_origin", 403)
-        elif lan and (path == "/api" or path.startswith("/api/")) and path not in DEVICE_ROUTES:
+        elif lan and (path == "/api" or path.startswith("/api/")) and path not in DEVICE_ROUTES and not owner_api:
             # The owner bearer is never accepted on the LAN listener, even if supplied explicitly.
             response = error("not_found", 404)
         elif access is not None:
@@ -222,6 +247,7 @@ class LocalBoundary:
             elif (principal := access.principal(headers)) is not None:
                 scope["inbox_access_verified"] = True
                 scope["inbox_access_principal"] = principal
+                scope["inbox_remote_owner"] = owner_web
                 response = None
             else:
                 response = error("login_required" if path in DEVICE_ROUTES else "unauthorized", 401)
@@ -303,7 +329,10 @@ def _disposition(name):
 
 def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextcloud=None, paperless_auto=False,
                connections=None, android_web_app=False, intranet=None, intranet_auth=None, mobile_tunnel=None,
-               nextcloud_login_url=None, cleanup=None, cloudflare_access=None, import_review=None, downloads=None):
+               nextcloud_login_url=None, cleanup=None, cloudflare_access=None, import_review=None, downloads=None,
+               cloudflare_desktop_owner=False):
+    if cloudflare_desktop_owner and (cloudflare_access is None or mobile_tunnel is None):
+        raise ValueError("Desktop owner web requires an owner-only Cloudflare Access tunnel")
     if intranet is not None and mobile_tunnel is not None:
         raise ValueError("Use one protected mobile ingress")
     mobile_ingress = intranet is not None or mobile_tunnel is not None
@@ -410,7 +439,7 @@ def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextclo
         }
 
     @api.get("/api/capabilities")
-    def capabilities():
+    def capabilities(request: Request):
         nc_on = connections.mode("nextcloud") is not None if connections is not None else nextcloud is not None
         pl_mode = (connections.mode("paperless") if connections is not None else
                    ("automatic" if paperless_auto else "manual") if paperless is not None else None)
@@ -418,7 +447,8 @@ def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextclo
             "operations": ["upload", "list", "search", "download", "preview", "analyse"],
             "upload_limit_bytes": store.upload_limit,
             "import_review": {"enabled": import_review is not None, "demo": bool(import_review and import_review.demo)},
-            **({"android_web_app": True} if android else {}),
+            **({"android_web_app": True} if android and not request.scope.get("inbox_remote_owner") else {}),
+            "remote_owner": bool(request.scope.get("inbox_remote_owner")),
             "paperless_policy": {
                 "mode": pl_mode or "manual",
                 "suffixes": sorted(PAPERLESS_SUFFIXES),
@@ -481,7 +511,7 @@ def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextclo
         if not managed_test and (connections is None or name not in connections.ports or action not in ACTIONS):
             return error("connection_unavailable", 403)
         if (request.query_params or request.headers.getlist("content-type") != ["application/json"]
-                or request.headers.get("origin") != f"http://127.0.0.1:{port}"):
+                or request.headers.get("origin") != (request.scope["inbox_intranet_origin"] if request.scope.get("inbox_remote_owner") else f"http://127.0.0.1:{port}")):
             return error("invalid_settings", 400)
         body = bytearray()
         try:
@@ -501,6 +531,8 @@ def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextclo
         except (ValueError, RecursionError, ClientDisconnect):
             return error("invalid_settings", 400)
         try:
+            if request.scope.get("inbox_remote_owner") and values:
+                return error("invalid_settings", 400)
             if managed_test:
                 if values:
                     return error("invalid_settings", 400)
@@ -601,7 +633,8 @@ def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextclo
                             guards.enter_context(device.publish(credential))
                             principal = device_principal(credential)
                         item, duplicate = receive(staged, names[0], None, intake)
-                        receipt = {"saved": True, "duplicate": duplicate}
+                        receipt = ({"item": item, "duplicate": duplicate} if request.scope.get("inbox_remote_owner")
+                                   else {"saved": True, "duplicate": duplicate})
                         if intake and item.get("intake") != intake:
                             receipt["intake_saved"] = False
                         elif request.headers.getlist("x-inbox-history") == ["1"]:
@@ -641,7 +674,8 @@ def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextclo
 
     if android is not None:
         add_android_routes(api, android, port, web_root, store, receive_upload, error,
-                           available_paperless_tags, access_managed=cloudflare_access is not None)
+                           available_paperless_tags, access_managed=cloudflare_access is not None,
+                           desktop_owner=cloudflare_desktop_owner)
 
     @api.get("/api/items/{item_id}")
     def item(item_id: str):
@@ -774,12 +808,23 @@ def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextclo
 
     @api.get("/")
     def index(request: Request):
+        if request.scope.get("inbox_remote_owner"):
+            return FileResponse(web_root / "surface.html", media_type="text/html")
         if request.scope.get("inbox_intranet"):
             return RedirectResponse("/android/", status_code=303)
         path = web_root / "index.html"
         if not path.is_file():
             return error("ui_unavailable", 503)
         return FileResponse(path, media_type="text/html")
+
+    @api.get("/desktop/")
+    def desktop(request: Request):
+        if not request.scope.get("inbox_remote_owner"):
+            return error("not_found", 404)
+        body = (web_root / "index.html").read_text(encoding="utf-8").replace('="./', '="/')
+        body = body.replace("<body>", '<body data-remote-owner>')
+        body = body.replace('<nav class="header-navigation"', '<a class="button outline" href="/android/">Mobile Ansicht</a><nav class="header-navigation"', 1)
+        return Response(body, media_type="text/html")
 
     @api.get("/manifest.webmanifest")
     def intranet_manifest(request: Request):
@@ -824,4 +869,4 @@ def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextclo
         cleanup.callback(ProviderMonitor(store, lambda name: connector(name, wait=False)).start(providers))
     return LocalBoundary(api, port, token, android=android_web_app, intranet=intranet,
                          intranet_auth=intranet_auth, mobile_tunnel=mobile_tunnel, cloudflare_access=cloudflare_access,
-                         downloads=downloads)
+                         downloads=downloads, cloudflare_desktop_owner=cloudflare_desktop_owner)

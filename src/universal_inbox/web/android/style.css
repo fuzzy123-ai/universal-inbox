@@ -12,7 +12,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.android-bar { background: var(--slot); color: var(--slot-ink); border-bottom: 2px solid var(--slot-line); }
+.android-bar { position: relative; z-index: 10; background: var(--slot); color: var(--slot-ink); border-bottom: 2px solid var(--slot-line); }
 .android-brand { position: relative; display: flex; gap: 8px; min-height: 60px; align-items: center; }
 .android-brand .kopf { font-size: clamp(15px, 4.65vw, 20px); white-space: nowrap; flex: 1; }
 .poststelle-mark { width: 26px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; }
@@ -27,10 +27,12 @@
 .session-menu > summary { min-width: 44px; min-height: 48px; display: grid; place-items: center; list-style: none; cursor: pointer; }
 .session-menu > summary::-webkit-details-marker { display: none; }
 .session-menu > summary:hover, .session-menu[open] > summary { background: var(--slot-hover); }
-.session-actions { position: absolute; z-index: 2; inset: calc(100% + 3px) 0 auto auto; padding: 3px;
-  min-width: 9rem; background: var(--raise); color: var(--ink); border: 1px solid var(--rule); }
+.session-actions { position: absolute; z-index: 20; inset: calc(100% + 3px) 0 auto auto; padding: 3px;
+  min-width: 12rem; max-width: calc(100vw - 32px); background: var(--raise); color: var(--ink); border: 1px solid var(--rule); }
 .session-actions :is(.mobile-quiet, form) { width: 100%; text-decoration: none; }
-.session-actions .mobile-quiet { min-height: 48px; }
+.session-actions .mobile-quiet { min-height: 48px; color: var(--ink); background: var(--raise); }
+.session-actions .mobile-quiet:is(:hover, :focus-visible) { color: var(--ink); background: var(--blue-bg); }
+.session-actions :focus-visible { outline-color: var(--blue); }
 .android-main { flex: 1; padding-block: 22px 32px; }
 .android-title { margin-bottom: 14px; }
 .android-title h1 { font-size: 26px; line-height: 32px; font-weight: 600; }

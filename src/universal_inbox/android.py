@@ -131,7 +131,7 @@ async def _small_json(request):
 
 
 def add_android_routes(api, device, port, web_root, store, receive_upload, error, tag_catalog,
-                       *, access_managed=False):
+                       *, access_managed=False, desktop_owner=False):
     origin = f"http://127.0.0.1:{port}"
     limit = min(LIMIT, store.upload_limit)
 
@@ -185,13 +185,15 @@ def add_android_routes(api, device, port, web_root, store, receive_upload, error
         if request.scope.get("inbox_intranet"):
             sign_out = ('<a class="mobile-quiet" href="/cdn-cgi/access/logout">Abmelden</a>'
                         if access_managed else LOGOUT_BUTTON)
+            desktop_link = ('<a class="mobile-quiet" href="/desktop/">Desktop-Ansicht</a>'
+                            if desktop_owner else "")
             body = path.read_text(encoding="utf-8").replace(
                 'href="/android/manifest.webmanifest"', 'href="/manifest.webmanifest" crossorigin="use-credentials"',
             ).replace('class="android-page"', 'class="android-page" data-intranet').replace(
                 "<!-- session-menu -->",
                 '<details class="session-menu"><summary aria-label="Sitzung" title="Sitzung">'
                 '<svg class="mobile-icon" aria-hidden="true"><use href="#mobile-user"/></svg>'
-                '</summary><div class="session-actions">' + sign_out + '</div></details>',
+                '</summary><div class="session-actions">' + desktop_link + sign_out + '</div></details>',
             )
             return HTMLResponse(body)
         return FileResponse(path, media_type="text/html")

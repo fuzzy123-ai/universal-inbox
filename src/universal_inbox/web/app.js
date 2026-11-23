@@ -13,7 +13,8 @@ void previewModule.then(module => {
   previewFormats = module.previewRules;
   renderRules();
 }).catch(() => {});
-const apiRoot = new URL("./api/", window.location.href);
+const remoteOwner = document.body.hasAttribute("data-remote-owner");
+const apiRoot = new URL(remoteOwner ? "/api/" : "./api/", window.location.href);
 const mobile = matchMedia("(max-width: 960px)");
 const pageSize = 60;
 const folderLimits = {files: 1500, entries: 4500, depth: 32};
@@ -126,7 +127,9 @@ function launchToken() {
   }
 }
 
-let token = launchToken();
+// In owner-web mode authentication remains in Cloudflare's HttpOnly cookie.
+// This boolean only enables UI state; it is never sent as a credential.
+let token = remoteOwner ? true : launchToken();
 const sessionController = new AbortController();
 
 function node(tag, className, label) {
@@ -216,6 +219,14 @@ function loseSession() {
     byId(id).textContent = "";
     byId(id).hidden = true;
   }
+  if (remoteOwner) {
+    byId("session-title").textContent = "Anmeldung abgelaufen";
+    const message = byId("session-message").querySelector("p");
+    message.textContent = "Melde dich erneut an, um die Desktop-Ansicht zu verwenden. ";
+    const link = node("a", "", "Erneut anmelden");
+    link.href = "/desktop/";
+    message.append(link);
+  }
   byId("session-message").hidden = false;
   byId("search").value = "";
   byId("search").disabled = true;
@@ -234,9 +245,9 @@ async function request(path, {signal, method = "GET", format = "json", range, ma
   if (!token) throw new Error("unauthorized");
   const requestSignal = signal ? AbortSignal.any([signal, sessionController.signal]) : sessionController.signal;
   const response = await fetch(new URL(path, apiRoot), {
-    method, signal: requestSignal, cache: "no-store", redirect: "error", credentials: "omit",
+    method, signal: requestSignal, cache: "no-store", redirect: "error", credentials: remoteOwner ? "same-origin" : "omit",
     body: data === undefined ? undefined : JSON.stringify(data),
-    headers: {Authorization: "Bearer " + token, ...(range ? {Range: range} : {}),
+    headers: {...(remoteOwner ? {} : {Authorization: "Bearer " + token}), ...(range ? {Range: range} : {}),
       ...(data === undefined ? {} : {"Content-Type": "application/json"})}
   });
   requestSignal.throwIfAborted();
@@ -756,7 +767,7 @@ function renderConnectionSettings(focus = "") {
   for (const id of ["nextcloud", "paperless"]) {
     const [label, glyph] = connectorLabels[id];
     const config = view.data[id] || {};
-    const editable = ["active", "paused", "disconnected", "unconfigured"].includes(config.state);
+    const editable = !remoteOwner && ["active", "paused", "disconnected", "unconfigured"].includes(config.state);
     const selected = view.editor === id;
     const li = node("li", "service-entry");
     const section = node("section", "service-section");
@@ -825,6 +836,7 @@ function renderConnectionSettings(focus = "") {
       }
       section.append(actions);
     }
+    if (remoteOwner && config.state !== "server_managed") section.append(node("p", "service-hint", "Diese Verbindung wird auf dem Server verwaltet."));
     if (config.state === "server_managed") section.append(managedConnectionActions(id, label, config));
     if (selected && editable) section.append(connectionEditor(id, config));
     li.append(section);
@@ -1335,7 +1347,7 @@ async function refreshIndicators() {
 function closeWatchEditor() {
   watchdog.editor = null;
   byId("watchdog-editor").replaceChildren();
-  byId("watchdog-choose").disabled = false;
+  byId("watchdog-choose").disabled = !watchdogBridge;
 }
 
 function watchMessage(text, error = false) {
@@ -1716,6 +1728,7 @@ byId("watchdog-history").addEventListener("close", event => {
     byId("watch-" + history.id)?.querySelector(".watchdog-history-button")?.focus();
   }
 });
+if (!watchdogBridge) byId("watchdog-choose").disabled = true;
 if (!watchdogBridge) watchMessage("Öffne die Windows-App, um Ordner auszuwählen.");
 if (token) {
   void loadWatchdog();
@@ -2733,7 +2746,7 @@ function startTransfer(transfer) {
   try {
     xhr.open("POST", new URL("items?" + params.toString(), apiRoot));
     xhr.responseType = "json";
-    xhr.setRequestHeader("Authorization", "Bearer " + token);
+    if (!remoteOwner) xhr.setRequestHeader("Authorization", "Bearer " + token);
     xhr.setRequestHeader("Content-Type", "application/octet-stream");
     if (transfer.metadata) xhr.setRequestHeader("X-Inbox-Intake", transfer.metadata);
     xhr.send(transfer.file);

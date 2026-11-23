@@ -103,3 +103,36 @@ On a new setup, upload a synthetic PDF and an Office file. Verify the first stat
 Use an isolated backup account or backup service. Stop writes or use a consistent SQLite backup to capture the catalogue and its originals together. Back up the Nextcloud and Paperless stores and databases according to their own restore procedures. Keep credentials and recovery keys out of Git and regular logs, and handle them as sensitive backup material.
 
 Before replacing an image, check that a backup can restore into a temporary location. After an update, check local health, the owner session, an Android test upload when enabled, and an end-to-end connector transfer. See [storage and ownership](architecture.md).
+
+
+### Desktop browser and mobile views behind Access
+
+The owner-only desktop web mode is opt-in. Add `--cloudflare-desktop-owner`
+only alongside the existing dedicated Podman socket and validated Cloudflare
+Access team, audience and JWKS options. Startup rejects this flag without
+Cloudflare Access. **Before enabling it, restrict the Access application policy
+to the Inbox owner. Every identity admitted by that policy receives this owner
+web capability; this flag does not add per-user roles.** Do not enable it for a
+shared upload-only application or a service-token policy.
+
+The root page chooses the existing desktop or mobile interface. Desktop browsers,
+including narrow desktop windows, open `/desktop/`; phones (including their installed web apps)
+open `/android/`. The links on each view allow switching presentation. Neither
+screen size, user agent nor selecting a view grants access. Each request still
+requires a verified Access assertion. The local Electron interface and its
+loopback authorization are unchanged.
+
+Desktop web supports files, upload progress, previews, search, rules, service
+status and bounded service-access checks. Browser-selected folder review uses
+only local-file metadata and saved choices; binary transfer remains explicit.
+Server filesystem and remote-provider import sources are excluded, including
+when their source IDs are already known. Watchdog folder monitoring requires
+the Windows app. Service credentials and connection administration remain on
+the local owner/server boundary. Existing mobile scan, share, queue and history
+routes remain available and installation starts through the same authenticated device selector.
+
+No loopback bearer is embedded in the desktop page or sent by its JavaScript.
+The browser uses its existing Access session; mutations require the exact Origin
+and same-origin Fetch Metadata. Upload authorization is checked again before
+committing the file. Keep the default upload-only mode when owner-only policy
+is not appropriate.

@@ -267,7 +267,9 @@ def gate_commands(python):
         ("python", [[python, "-I", "-m", "pytest", "-q"]]),
         ("desktop", [[npm, "test"]]),
         ("browser_matrix", [[npm, "run", "test:browser"]]),
-        ("baseline_ui", [[node, "tests/ui.e2e.cjs", "--skip-screenshots"]]),
+        ("baseline_ui", [[node, "tests/ui.e2e.cjs", "--skip-screenshots"],
+                         *[[node, "tests/desktop-web.e2e.cjs", "--browser=" + engine, "--skip-screenshots"]
+                           for engine in ("chromium", "firefox", "webkit")]]),
         ("connections", [[node, "tests/connections.e2e.cjs"]]),
         ("android", [[node, "tests/android.e2e.cjs"]]),
         ("app_download", [[node, "tests/app-download.e2e.cjs"]]),

@@ -536,6 +536,11 @@ class ImportReview:
         }
         return source, items, snapshot.capabilities if snapshot is not None else EMPTY
 
+    def local_sources(self):
+        with self._lock:
+            return {"sources": [self._read(connection)[0] for connection in self._connections().values()
+                                if connection.provider == LOCAL]}
+
     def sources(self):
         with self._lock:
             result = {"sources": [self._read(connection)[0] for connection in self._connections().values()]}
@@ -768,8 +773,17 @@ def _reject_constant(_value):
 
 
 def add_import_review_routes(api, review, origin, error):
-    def handle(operation, *args):
+    def handle(operation, *args, local_only=False):
         try:
+            if local_only:
+                with review._lock:
+                    if operation == review.sources:
+                        return review.local_sources()
+                    source = (args[0].get("source") if args and isinstance(args[0], dict)
+                              else args[0] if args else None)
+                    if source is not None and review._find(source).provider != LOCAL:
+                        raise ReviewProblem("not_found", 404)
+                    return operation(*args)
             return operation(*args)
         except (ReviewProblem, NextcloudProblem, FilesystemProblem) as problem:
             return error(problem.code, problem.status)
@@ -779,17 +793,18 @@ def add_import_review_routes(api, review, origin, error):
         if (len(params.multi_items()) != len(params)
                 or not set(fields) <= set(params) <= set(fields) | set(optional)):
             return error("invalid_request", 400)
-        return handle(operation, *(params.get(field) for field in (*fields, *optional)))
+        return handle(operation, *(params.get(field) for field in (*fields, *optional)),
+                      local_only=bool(request.scope.get("inbox_remote_owner")))
 
-    def decode(operation, body):
+    def decode(operation, body, local_only=False):
         try:
             data = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_fields, parse_constant=_reject_constant)
         except (ValueError, RecursionError):
             return error("invalid_request", 400)
-        return handle(operation, data)
+        return handle(operation, data, local_only=local_only)
 
     async def write(request, operation, max_bytes=MAX_JSON_BYTES):
-        if request.headers.getlist("origin") != [origin]:
+        if request.headers.getlist("origin") != [request.scope["inbox_intranet_origin"] if request.scope.get("inbox_remote_owner") else origin]:
             return error("invalid_origin", 403)
         if request.query_params or request.headers.getlist("content-type") != ["application/json"]:
             return error("invalid_request", 400)
@@ -811,7 +826,7 @@ def add_import_review_routes(api, review, origin, error):
             return error("invalid_request", 400)
         if declared is not None and len(body) != declared:
             return error("invalid_request", 400)
-        return await run_in_threadpool(decode, operation, body)
+        return await run_in_threadpool(decode, operation, body, bool(request.scope.get("inbox_remote_owner")))
 
     @api.get("/api/import/sources")
     def sources(request: Request):

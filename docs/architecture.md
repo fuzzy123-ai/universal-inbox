@@ -10,13 +10,13 @@ The default data directory is `%LOCALAPPDATA%\UniversalInbox` on Windows, `~/Lib
 
 ## Trust boundaries
 
-The owner interface authenticates with a per-start bearer stored by the browser session. The service rejects unexpected owner hosts and checks the origin of browser writes. Mobile access uses a separate surface under its own TLS and authentication configuration. The mobile route does not expose the private owner API.
+The owner interface authenticates with a per-start bearer stored by the browser session. The service rejects unexpected owner hosts and checks the origin of browser writes. Mobile access uses a separate surface under its own TLS and authentication configuration. The default mobile route does not expose the private owner API. An explicit owner-only Cloudflare desktop option exposes a bounded remote owner API using verified Access authentication, exact-origin mutation checks and no loopback bearer. Device selection only chooses the interface; it never grants authority. Remote import review is limited to browser-selected local metadata sources; host-filesystem and provider administration remain private.
 
 PDF rendering uses a packaged worker. Content from untrusted files is served as attachments or processed by format-specific preview code with limits. Uploaded HTML and SVG are not served as active same-origin content. Electron isolates its renderer and restricts native actions to its own IPC contract.
 
 ## Owner API
 
-Except for health and public assets, use `Authorization: Bearer <session-token>`. The API is used by the application and can change before a stable release. Browser writes must come from the canonical owner origin. Never paste a real authorization header in a report.
+Except for health and public assets, use `Authorization: Bearer <session-token>`. In the optional owner-only web mode, the browser uses its existing Access session for the documented remote subset instead; never forward the local bearer to that listener. The API is used by the application and can change before a stable release. Browser writes must come from the canonical owner origin. Never paste a real authorization header in a report.
 
 | Endpoint | Behavior |
 | --- | --- |

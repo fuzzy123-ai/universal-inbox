@@ -8,6 +8,7 @@ const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 const { _electron } = require("playwright");
 const { startBackend } = require("../desktop/backend.cjs");
+const { analyseForPreview, waitForExactPreview } = require("./smoke_portable.cjs");
 
 async function main() {
   const root = path.resolve(__dirname, "..");
@@ -49,11 +50,10 @@ async function main() {
     await row.waitFor();
     await row.getByText(filename, { exact: true }).click();
     await page.getByRole("tab", { name: "Details" }).click();
-    await page.locator("#analyse").click();
+    await analyseForPreview(page, row, origin);
     await page.getByRole("tab", { name: "Vorschau" }).click();
-    await page.waitForFunction(() => document.querySelector("#preview-text")?.textContent.includes("Paketprüfung"));
+    await waitForExactPreview(page, bytes.toString("utf8"));
     assert.equal(await page.evaluate(() => window.uploadExecuted === true), false);
-    assert.equal(await page.locator("#preview-text").textContent(), bytes.toString("utf8"));
     report.checks.push("file_upload", "bounded_text_preview", "inert_uploaded_markup");
 
     report.stage = "download";

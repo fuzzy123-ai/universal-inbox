@@ -83,6 +83,30 @@ async function until(action, timeout) {
   throw new Error("ACCEPTANCE_TIMEOUT");
 }
 
+async function analyseForPreview(page, row, origin) {
+  const itemId = await row.getAttribute("data-item-id");
+  assert.match(itemId ?? "", /^[a-f0-9]{32}$/);
+  const target = origin + "/api/items/" + itemId + "/analyse";
+  const [response] = await Promise.all([
+    page.waitForResponse(reply => reply.request().method() === "POST" && reply.url() === target),
+    page.locator("#analyse").click(),
+  ]);
+  assert.equal(response.ok(), true);
+  const { item } = await response.json();
+  assert.equal(item?.id, itemId);
+  assert.equal(item?.status, "ready");
+  // The analysis handler refreshes the preview before it clears pending state.
+  await page.waitForFunction(() => document.querySelector("#analysis-action")?.hidden === true
+    && document.querySelector("#analyse")?.disabled === false);
+}
+
+async function waitForExactPreview(page, expected) {
+  await page.waitForFunction(text => {
+    const preview = document.querySelector("#preview-text");
+    return preview?.hidden === false && preview.textContent === text;
+  }, expected);
+}
+
 async function main() {
   const report = { schema_version: 1, status: "failed", stage: "guard", checks: [], portable_sha256: null, cleanup: "not_started" };
   if (!hostedRunner()) {
@@ -146,10 +170,9 @@ async function main() {
     await row.waitFor();
     await row.getByText(filename, { exact: true }).click();
     await page.getByRole("tab", { name: "Details", exact: true }).click();
-    await page.locator("#analyse").click();
+    await analyseForPreview(page, row, endpoint.origin);
     await page.getByRole("tab", { name: "Vorschau", exact: true }).click();
-    await page.waitForFunction(() => document.querySelector("#preview-text")?.textContent.includes("portable acceptance"));
-    assert.equal(await page.locator("#preview-text").textContent(), bytes.toString("utf8"));
+    await waitForExactPreview(page, bytes.toString("utf8"));
     const originals = await fs.readdir(path.join(data, "originals"));
     assert.equal(originals.length, 1);
     assert.match(originals[0], /^[a-f0-9]{32}$/);
@@ -203,7 +226,8 @@ async function main() {
   }
 }
 
-module.exports = { hostedRunner, artifactName, devtoolsEndpoint, refusedLoopback, exactTemporary, stopChild };
+module.exports = { hostedRunner, artifactName, devtoolsEndpoint, refusedLoopback, exactTemporary, stopChild,
+  analyseForPreview, waitForExactPreview };
 if (require.main === module) {
   main().catch(() => {
     console.log('{"schema_version":1,"status":"failed","stage":"harness"}');

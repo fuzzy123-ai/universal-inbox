@@ -221,8 +221,54 @@ def test_no_local_build_or_argument_echo(monkeypatch, capsys):
     assert "invalid-secret-field" not in captured.out + captured.err
 
 
-@pytest.mark.parametrize("mutated_by", ["python", "portable", "portable_electron", "portable_bytes", None])
-def test_candidate_requires_unchanged_snapshot_and_all_gates(source, tmp_path, monkeypatch, mutated_by):
+def portable_report(digest, **overrides):
+    return {"schema_version": 1, "status": "failed", "stage": "upload_preview",
+            "checks": ["portable_wrapper", "isolated_profile", "loopback_backend", "owner_api_protected"],
+            "portable_sha256": digest, "cleanup": "retained_on_failure", **overrides}
+
+
+@pytest.mark.parametrize("overrides", [
+    {"diagnostic": "synthetic private launch URL"},
+    {"stage": "synthetic private launch URL"},
+    {"stage": []},
+    {"schema_version": True},
+    {"status": "passed", "stage": "complete", "cleanup": "passed"},
+    {"checks": ["portable_wrapper", "loopback_backend", "isolated_profile", "owner_api_protected"]},
+    {"stage": "shutdown"},
+    {"stage": "cleanup", "checks": list(release.PORTABLE_CHECKS)},
+    {"portable_sha256": "b" * 64},
+    {"portable_sha256": None},
+])
+def test_malformed_or_inconsistent_portable_failure_is_unavailable(tmp_path, overrides):
+    review = tmp_path / ".impeccable" / "review"
+    review.mkdir(parents=True)
+    path = review / "portable-smoke.json"
+    digest = "a" * 64
+    path.write_bytes(release.json_bytes(portable_report(digest, **overrides)))
+    assert release.portable_smoke_failure(tmp_path, digest) == {"status": "unavailable"}
+
+
+def test_only_small_regular_portable_reports_are_read(tmp_path):
+    review = tmp_path / ".impeccable" / "review"
+    review.mkdir(parents=True)
+    path = review / "portable-smoke.json"
+    digest = "a" * 64
+    assert release.portable_smoke_failure(tmp_path, digest) == {"status": "unavailable"}
+    path.write_bytes(release.json_bytes(portable_report(digest)) + b" " * 1024)
+    assert release.portable_smoke_failure(tmp_path, digest) == {"status": "unavailable"}
+    path.unlink()
+    other = tmp_path / "report.json"
+    other.write_bytes(release.json_bytes(portable_report(digest)))
+    try:
+        os.link(other, path)
+    except OSError:
+        pytest.skip("hard links are unavailable")
+    assert release.portable_smoke_failure(tmp_path, digest) == {"status": "unavailable"}
+
+
+@pytest.mark.parametrize("mutated_by", ["python", "portable", "portable_electron", "portable_bytes",
+                                        "portable_failure", "portable_failure_missing", None])
+def test_candidate_requires_unchanged_snapshot_and_all_gates(source, tmp_path, monkeypatch, capsys, mutated_by):
     root, files = source
     report = {}
     with pytest.raises(ReleaseError, match="privacy-ack-required"):
@@ -258,6 +304,14 @@ def test_candidate_requires_unchanged_snapshot_and_all_gates(source, tmp_path, m
             assert env["CI"] == env["GITHUB_ACTIONS"] == "true"
             assert env["RUNNER_OS"] == "Windows" and env["RUNNER_ENVIRONMENT"] == "github-hosted"
             assert env["UNIVERSAL_INBOX_RELEASE_CI"] == "1" and "GITHUB_TOKEN" not in env
+            if mutated_by in ("portable_failure", "portable_failure_missing"):
+                if mutated_by == "portable_failure":
+                    wrapper = work / "dist" / release.names(VERSION)[0]
+                    digest = sha256(wrapper.read_bytes()).hexdigest()
+                    review = work / ".impeccable" / "review"
+                    review.mkdir(parents=True)
+                    (review / "portable-smoke.json").write_bytes(release.json_bytes(portable_report(digest)))
+                raise ReleaseError("step-portable_electron")
             if mutated_by == "portable_bytes":
                 with (work / "dist" / release.names(VERSION)[0]).open("ab") as fixture:
                     fixture.write(b"drift fixture")
@@ -265,7 +319,20 @@ def test_candidate_requires_unchanged_snapshot_and_all_gates(source, tmp_path, m
     monkeypatch.setattr(release, "hosted_ci", lambda: True)
     monkeypatch.setattr(release, "run_step", fake_step)
     monkeypatch.setattr(release, "audit_package", fake_audit)
-    if mutated_by:
+    if mutated_by in ("portable_failure", "portable_failure_missing"):
+        assert release.main(["build", "--version", VERSION, "--privacy-source-sha256", report["source_sha256"],
+                             "--output-dir", str(output)]) == 1
+        captured = capsys.readouterr()
+        failure = json.loads(captured.out)
+        assert failure["status"] == "blocked" and failure["code"] == "step-portable_electron"
+        assert failure["manifest_sha256"] is None and captured.err == ""
+        expected = {"status": "unavailable"}
+        if mutated_by == "portable_failure":
+            expected = {"status": "failed", "stage": "upload_preview", "cleanup": "retained_on_failure",
+                        "checks": ["portable_wrapper", "isolated_profile", "loopback_backend", "owner_api_protected"]}
+        assert failure["portable_smoke"] == expected
+        assert seen[-1] == "portable_electron" and not list(output.iterdir())
+    elif mutated_by:
         code = "portable-changed-after-smoke" if mutated_by == "portable_bytes" else "build-source-changed"
         with pytest.raises(ReleaseError, match=code):
             release.build_candidate(output, files, report)

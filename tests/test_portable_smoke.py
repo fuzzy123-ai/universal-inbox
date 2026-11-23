@@ -89,3 +89,79 @@ assert.equal(exactTemporary('/tmp/owned', '/tmp/owned', owned, normal), true);
     result = invoke(["-e", code])
     assert result.returncode == 0
     assert result.stdout == result.stderr == b""
+
+
+def test_preview_waits_for_the_selected_analysis_and_exact_visible_text():
+    code = r"""
+const assert = require('node:assert/strict');
+const { analyseForPreview, waitForExactPreview } = require('./scripts/smoke_portable.cjs');
+const itemId = '0123456789abcdef0123456789abcdef';
+const origin = 'http://127.0.0.1:12345';
+const target = origin + '/api/items/' + itemId + '/analyse';
+const expected = 'Original preview\n';
+const controls = {
+  '#analysis-action': {hidden: false},
+  '#analyse': {disabled: true},
+  '#preview-text': {hidden: true, textContent: expected},
+};
+global.document = {querySelector(selector) { return controls[selector]; }};
+const row = {async getAttribute(name) {
+  assert.equal(name, 'data-item-id');
+  return itemId;
+}};
+const reply = (address, method, status, id = itemId, ok = true) => ({
+  request: () => ({method: () => method}), url: () => address, ok: () => ok,
+  json: async () => ({item: {id, status}}),
+});
+
+(async () => {
+  let resolveResponse;
+  let accept;
+  let clicked = false;
+  const page = {
+    waitForResponse(predicate) {
+      accept = predicate;
+      return new Promise(resolve => { resolveResponse = resolve; });
+    },
+    locator(selector) {
+      assert.equal(selector, '#analyse');
+      return {async click() {
+        clicked = true;
+        assert.equal(accept(reply(target, 'GET', 'ready')), false);
+        assert.equal(accept(reply(origin + '/api/items/' + 'f'.repeat(32) + '/analyse', 'POST', 'ready')), false);
+        assert.equal(accept(reply('http://127.0.0.1:23456' + new URL(target).pathname, 'POST', 'ready')), false);
+        assert.equal(accept(reply(target, 'POST', 'ready')), true);
+        resolveResponse(reply(target, 'POST', 'ready'));
+      }};
+    },
+    async waitForFunction(predicate) {
+      assert.equal(clicked, true);
+      assert.equal(predicate(), false);
+      controls['#analysis-action'].hidden = true;
+      assert.equal(predicate(), false);
+      controls['#analyse'].disabled = false;
+      assert.equal(predicate(), true);
+    },
+  };
+  await analyseForPreview(page, row, origin);
+  for (const response of [reply(target, 'POST', 'processing'), reply(target, 'POST', 'ready', 'f'.repeat(32)),
+                          reply(target, 'POST', 'ready', itemId, false)]) {
+    await assert.rejects(analyseForPreview({
+      waitForResponse: async () => response,
+      locator: () => ({click: async () => {}}),
+    }, row, origin), {code: 'ERR_ASSERTION'});
+  }
+  await waitForExactPreview({async waitForFunction(predicate, value) {
+    assert.equal(value, expected);
+    assert.equal(predicate(value), false);
+    controls['#preview-text'].hidden = false;
+    controls['#preview-text'].textContent = expected.trimEnd();
+    assert.equal(predicate(value), false);
+    controls['#preview-text'].textContent = expected;
+    assert.equal(predicate(value), true);
+  }}, expected);
+})().catch(() => { process.exitCode = 1; });
+"""
+    result = invoke(["-e", code])
+    assert result.returncode == 0
+    assert result.stdout == result.stderr == b""

@@ -20,7 +20,7 @@ from release_audit import (
 from release_catalog import (
     GATES, MANIFEST, SUMS, ReleaseError, absent, artifact_metadata, checked_stat, json_bytes,
     names, parse_json, pinned_directory, promote, read_bytes, require, rollback,
-    sums_bytes, sync_directory, valid_hash, valid_version, validate_candidate, write_new, COMMIT,
+    schema, sums_bytes, sync_directory, valid_hash, valid_version, validate_candidate, write_new, COMMIT,
 )
 
 
@@ -32,6 +32,11 @@ CHILD_ENV = (
     "COMMONPROGRAMFILES", "HOMEDRIVE", "HOMEPATH", "HOME", "LANG", "LC_ALL",
 )
 REF_ENTRY = re.compile(rb"(100644|100755) blob ([0-9a-f]{40}|[0-9a-f]{64}) +([0-9]{1,9})")
+PORTABLE_CHECKS = (
+    "portable_wrapper", "isolated_profile", "loopback_backend", "owner_api_protected",
+    "upload", "text_preview", "exact_stored_original", "wrapper_exit", "backend_shutdown",
+)
+PORTABLE_CHECK_COUNTS = {"launch": 0, "upload_preview": 4, "shutdown": 7, "cleanup": 9}
 
 
 def child_environment():
@@ -210,6 +215,30 @@ def run_step(label, command, work, env):
     require(result.returncode == 0, "step-" + label)
 
 
+def portable_smoke_failure(work, portable_sha):
+    """Read before staging teardown and emit only fixed failure-report fields."""
+    limit = 1024
+    invalid = "invalid-portable-smoke-report"
+    try:
+        with pinned_directory(work / ".impeccable" / "review") as review:
+            raw = read_bytes(review / "portable-smoke.json", limit)
+        report = parse_json(raw, limit=limit)
+        schema(report, ("schema_version", "status", "stage", "checks", "portable_sha256", "cleanup"), invalid)
+        require(type(report["schema_version"]) is int and report["schema_version"] == 1 and
+                report["status"] == "failed", invalid)
+        stage = report["stage"]
+        require(type(stage) is str and stage in PORTABLE_CHECK_COUNTS, invalid)
+        checks = list(PORTABLE_CHECKS[:PORTABLE_CHECK_COUNTS[stage]])
+        cleanup = report["cleanup"]
+        digest = report["portable_sha256"]
+        require(report["checks"] == checks and cleanup in ("failed", "retained_on_failure") and
+                (stage != "cleanup" or cleanup == "failed") and
+                (digest == portable_sha or (stage == "launch" and digest is None)), invalid)
+    except (OSError, ReleaseError):
+        return {"status": "unavailable"}
+    return {"status": "failed", "stage": stage, "checks": checks, "cleanup": cleanup}
+
+
 def materialize(work, files):
     for name, (mode, data) in files.items():
         destination = work / name
@@ -291,7 +320,11 @@ def build_candidate(output, files, report):
             accepted_portable = artifact_metadata(portable, exe_name)
             smoke_env = {**env, "GITHUB_ACTIONS": "true", "RUNNER_OS": "Windows",
                          "RUNNER_ENVIRONMENT": "github-hosted", "UNIVERSAL_INBOX_RELEASE_CI": "1"}
-            run_step("portable_electron", ["node.exe", "scripts/smoke_portable.cjs"], work, smoke_env)
+            try:
+                run_step("portable_electron", ["node.exe", "scripts/smoke_portable.cjs"], work, smoke_env)
+            except ReleaseError:
+                report["portable_smoke"] = portable_smoke_failure(work, accepted_portable["sha256"])
+                raise
             verify_materialized(work, files)
             gates["portable_electron"] = "passed"
 

@@ -423,3 +423,71 @@ def test_tcl_http_reference_does_not_exempt_asar_metadata(packaged_candidate, tc
     write_asar_fixture(bundle / "resources/app.asar", members)
     with pytest.raises(ReleaseError, match="credential-pattern"):
         audit_package(bundle, files)
+
+
+CERTIFI_BUNDLE = "resources/backend/_internal/certifi/cacert.pem"
+
+
+@pytest.fixture
+def certifi_ca_example(monkeypatch):
+    data = b"# Synthetic certificate bundle\n# Contact fixture@" + b"synthetic-review.dev\n"
+    monkeypatch.setattr(release_audit, "_CERTIFI_CA_SHA256", {sha256(data).hexdigest()})
+    return data
+
+
+def write_package_fixture(bundle, name, data):
+    path = bundle / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
+def test_packaged_certifi_ca_bundle_still_counts_review_findings(packaged_candidate, certifi_ca_example):
+    bundle, files, _ = packaged_candidate
+    baseline = audit_package(bundle, files)
+    write_package_fixture(bundle, CERTIFI_BUNDLE, certifi_ca_example)
+    assert audit_package(bundle, files) == {
+        **baseline,
+        "package_text_files": baseline["package_text_files"] + 1,
+        "package_review_matches": baseline["package_review_matches"] + 1,
+    }
+
+
+@pytest.mark.parametrize("name", ["resources/cacert.pem", "resources/private.key"])
+def test_packaged_certifi_bytes_at_another_path_are_rejected(packaged_candidate, certifi_ca_example, name):
+    bundle, files, _ = packaged_candidate
+    write_package_fixture(bundle, name, certifi_ca_example)
+    with pytest.raises(ReleaseError, match="private-package-path"):
+        audit_package(bundle, files)
+
+
+def test_changed_packaged_certifi_ca_bundle_is_rejected(packaged_candidate, certifi_ca_example):
+    bundle, files, _ = packaged_candidate
+    write_package_fixture(bundle, CERTIFI_BUNDLE, certifi_ca_example + b"# Changed fixture\n")
+    with pytest.raises(ReleaseError, match="private-package-path"):
+        audit_package(bundle, files)
+
+
+def test_large_packaged_certifi_ca_bundle_is_rejected(packaged_candidate, monkeypatch):
+    bundle, files, _ = packaged_candidate
+    write_package_fixture(bundle, CERTIFI_BUNDLE, b"x" * 2049)
+    monkeypatch.setattr(release_audit, "MAX_FILE", 2048)
+    with pytest.raises(ReleaseError, match="private-package-path"):
+        audit_package(bundle, files)
+
+
+def test_packaged_certifi_allowance_still_checks_credentials(packaged_candidate, monkeypatch):
+    bundle, files, _ = packaged_candidate
+    data = b"-----BEGIN " + b"PRIVATE KEY-----\n"
+    write_package_fixture(bundle, CERTIFI_BUNDLE, data)
+    with pytest.raises(ReleaseError, match="private-package-path"):
+        audit_package(bundle, files)
+    monkeypatch.setattr(release_audit, "_CERTIFI_CA_SHA256", {sha256(data).hexdigest()})
+    with pytest.raises(ReleaseError, match="credential-pattern"):
+        audit_package(bundle, files)
+
+
+def test_certifi_ca_path_in_source_remains_private(certifi_ca_example):
+    files = source_fixture()
+    files[CERTIFI_BUNDLE] = (0o100644, certifi_ca_example)
+    with pytest.raises(ReleaseError, match="private-source-path"):
+        audit_source(files)

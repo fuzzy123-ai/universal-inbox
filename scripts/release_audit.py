@@ -63,6 +63,12 @@ KNOWN_BINARY = {".png", ".ico", ".ttf", ".pfb", ".woff2", ".bcmap"}
 # https://github.com/python/cpython-bin-deps/blob/tcltk-8.6.15.2/amd64/lib/tcl8/8.6/http-2.9.8.tm#L826
 _TCL_HTTP_MODULE = "resources/backend/_internal/tcl8/8.6/http-2.9.8.tm"
 _TCL_HTTP_SHA256 = "15dfdde058b044af94f92f84c4bed13af532ef4c3586769f5719cc49a0e9e16b"
+_CERTIFI_CA_BUNDLE = "resources/backend/_internal/certifi/cacert.pem"
+# SHA-256 of certifi/cacert.pem from the published wheels at https://pypi.org/project/certifi/.
+_CERTIFI_CA_SHA256 = {
+    "2ef52ad56b4803e264045c915e55c236cbfa045b84b81efefc218a19eb44bd2b",  # 2026.10.23
+    "bb92c6ac31c92f4f553bffd6bf093db02c858c23e111b0b4df9bafa3fdbe00d1",  # 2026.11.20
+}
 
 
 def source_path(name):
@@ -337,14 +343,18 @@ def audit_package(bundle, files, portable=None):
                 pending.append(path)
                 continue
             info = checked_stat(path)
+            certifi_bundle = name == _CERTIFI_CA_BUNDLE
             require(path.name.lower() not in FORBIDDEN_PARTS and not path.name.lower().startswith(".env")
-                    and (path.suffix.lower() not in FORBIDDEN_SUFFIXES or name == python_library),
+                    and (path.suffix.lower() not in FORBIDDEN_SUFFIXES or name == python_library
+                         or (certifi_bundle and info.st_size <= MAX_FILE)),
                     "private-package-path")
             seen.add(name)
             if name == _TCL_HTTP_MODULE:
                 require(info.st_size <= MAX_FILE, "unrecognized-tcl-module")
             if info.st_size <= MAX_FILE:
                 data = read_bytes(path, MAX_FILE)
+                if certifi_bundle:
+                    require(sha256(data).hexdigest() in _CERTIFI_CA_SHA256, "private-package-path")
                 if name == _TCL_HTTP_MODULE and sha256(data).hexdigest() == _TCL_HTTP_SHA256:
                     is_text, findings = True, _review_findings(data.decode("utf-8-sig"), name)
                 else:

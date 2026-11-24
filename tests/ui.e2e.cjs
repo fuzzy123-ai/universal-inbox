@@ -141,8 +141,12 @@ async function testDesktop(browser, descriptor) {
   const hostileName = "<img onerror=alert(1)>.mystery";
   const unknown = Buffer.from([1, 0, 255, 16, 42, 7, 0, 11]);
   await page.locator("#file-picker").setInputFiles(filePayload(hostileName, unknown));
-  await fileButton(page, hostileName).waitFor({state: "visible"});
-  assert.equal(await page.locator("#file-rows img").count(), 0);
+  const hostileFile = fileButton(page, hostileName);
+  await hostileFile.waitFor({state: "visible"});
+  const hostileLabel = hostileFile.locator("bdi");
+  assert.equal(await hostileLabel.textContent(), hostileName);
+  assert.equal(await hostileLabel.locator("*").count(), 0);
+  assert.equal(await page.locator("#file-rows img:not(.file-type-icon), #file-rows [onerror]").count(), 0);
   await page.locator("#file-rows tr").filter({has: fileButton(page, hostileName)}).getByRole("button", {name: "Gespeichert", exact: true}).waitFor();
 
   step = "Original-Download";

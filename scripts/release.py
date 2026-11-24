@@ -204,7 +204,26 @@ def hosted_ci():
     )
 
 
+CHECK_FILES = frozenset({
+    "tests/ui.e2e.cjs", "tests/desktop-web.e2e.cjs",
+    "tests/file-actions.e2e.cjs", "tests/deletion-flow.e2e.cjs",
+})
+
+
+def check_identity(label, command):
+    """Only public fixed check identifiers enter CI output; never command values."""
+    allowed = {*GATES, "venv", "install_python", "install_node", "install_browsers", "bundle", "portable"}
+    return {
+        "schema": "inbox.release_check.v1", "gate": label if label in allowed else "other",
+        "script": next((value for value in command if value in CHECK_FILES), None),
+        "engine": next((value.removeprefix("--browser=") for value in command
+                        if value in {"--browser=chromium", "--browser=firefox", "--browser=webkit"}), None),
+    }
+
+
 def run_step(label, command, work, env):
+    identity = check_identity(label, command)
+    print(json_bytes({**identity, "state": "started"}).decode("ascii"), end="", flush=True)
     try:
         result = subprocess.run(
             command, cwd=work, env=env, stdin=subprocess.DEVNULL,
@@ -212,6 +231,8 @@ def run_step(label, command, work, env):
         )
     except (OSError, subprocess.TimeoutExpired):
         raise ReleaseError("step-" + label) from None
+    print(json_bytes({**identity, "state": "passed" if result.returncode == 0 else "failed"}).decode("ascii"),
+          end="", flush=True)
     require(result.returncode == 0, "step-" + label)
 
 

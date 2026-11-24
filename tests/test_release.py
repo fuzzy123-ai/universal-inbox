@@ -23,6 +23,20 @@ VERSION = "1.2.3"
 COMMIT = "a" * 40
 
 
+def test_check_identity_does_not_echo_unclassified_command_values():
+    marker = "synthetic-private-command-value"
+    result = release.check_identity(marker, [marker, "--token=" + marker, "--browser=" + marker])
+    assert result == {"schema": "inbox.release_check.v1", "gate": "other", "script": None, "engine": None}
+    assert marker not in json.dumps(result)
+
+
+def test_check_identity_distinguishes_baseline_browser_scripts():
+    assert release.check_identity("baseline_ui", ["node.exe", "tests/deletion-flow.e2e.cjs", "--browser=webkit"]) == {
+        "schema": "inbox.release_check.v1", "gate": "baseline_ui",
+        "script": "tests/deletion-flow.e2e.cjs", "engine": "webkit",
+    }
+
+
 def source_fixture():
     return {
         **{name: (0o100644, b"Notice fixture\n") for name in SOURCE_NOTICES},

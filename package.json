@@ -1,6 +1,6 @@
 {
   "name": "universal-inbox",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "description": "Private, local intake for arbitrary files",
   "author": "Universal Inbox contributors",
   "license": "AGPL-3.0-or-later",

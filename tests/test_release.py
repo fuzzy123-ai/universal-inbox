@@ -425,6 +425,33 @@ def test_packaged_metadata_findings_are_counted(packaged_candidate):
     assert audit_package(bundle, files)["package_review_matches"] == 1
 
 
+ICON_NOTICES = ("licenses/file-icon-vectors-MIT.txt", "licenses/file-icon-vectors-NOTICE.md")
+
+
+def test_packaged_icon_notices_are_part_of_exact_archive_inventory(packaged_candidate):
+    bundle, files, members = packaged_candidate
+    for name in ICON_NOTICES:
+        data = b"Synthetic icon license fixture\n"
+        files[name] = (0o100644, data)
+        members[name] = data
+    write_asar_fixture(bundle / "resources/app.asar", members)
+    assert audit_package(bundle, files)["package_review_matches"] == 0
+
+
+@pytest.mark.parametrize("name", ICON_NOTICES)
+@pytest.mark.parametrize("mutation", ["missing", "changed"])
+def test_packaged_icon_notices_cannot_be_missing_or_changed(packaged_candidate, name, mutation):
+    bundle, files, members = packaged_candidate
+    assert name in SOURCE_NOTICES
+    if mutation == "missing":
+        members.pop(name)
+    else:
+        members[name] += b"Changed fixture\n"
+    write_asar_fixture(bundle / "resources/app.asar", members)
+    with pytest.raises(ReleaseError, match="asar-inventory" if mutation == "missing" else "asar-file-digest"):
+        audit_package(bundle, files)
+
+
 @pytest.fixture
 def tcl_http_example(monkeypatch):
     data = b"# Example: http://" + b"fixture:sample@" + b"example.invalid/start\n"

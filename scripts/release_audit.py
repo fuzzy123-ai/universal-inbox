@@ -38,6 +38,7 @@ FORBIDDEN_SUFFIXES = {
 }
 SOURCE_NOTICES = (
     "LICENSE", "THIRD_PARTY_NOTICES.md", "docs/source-provenance.json",
+    "licenses/file-icon-vectors-MIT.txt", "licenses/file-icon-vectors-NOTICE.md",
     "licenses/font-barlow.txt", "licenses/font-barlow-condensed.txt", "licenses/font-dm-mono.txt",
     WEB + "vendor/pdfjs/LICENSE", WEB + "vendor/pdfjs/cmaps/LICENSE",
     WEB + "vendor/pdfjs/standard_fonts/LICENSE_FOXIT",

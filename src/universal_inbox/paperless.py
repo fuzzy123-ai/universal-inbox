@@ -162,6 +162,12 @@ class Paperless:
             return {"state": "unavailable", "tags": []}
 
     def submit(self, store, item):
+        with store.item_operation(item["id"]) as admitted:
+            if not admitted:
+                return store.paperless_job(item["id"])
+            return self._submit(store, item)
+
+    def _submit(self, store, item):
         item_id = item["id"]
         existing = store.paperless_job(item_id)
         if existing:
@@ -193,6 +199,12 @@ class Paperless:
                 return store.finish_paperless(item_id, "submitting", "review", reason="submission_uncertain")
 
     def status(self, store, item, *, bounded=False):
+        with store.item_operation(item["id"]) as admitted:
+            if not admitted:
+                return store.paperless_job(item["id"])
+            return self._status(store, item, bounded=bounded)
+
+    def _status(self, store, item, *, bounded=False):
         item_id = item["id"]
         job = store.paperless_job(item_id)
         if job is None or job["state"] != "queued":

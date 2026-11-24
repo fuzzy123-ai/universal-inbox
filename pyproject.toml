@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "universal-inbox"
-version = "0.1.7"
+version = "0.1.8"
 description = "Private, local intake for arbitrary files"
 requires-python = ">=3.12"
 license = "AGPL-3.0-or-later"
-license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/font-*.txt"]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "licenses/font-*.txt", "licenses/file-icon-vectors-MIT.txt", "licenses/file-icon-vectors-NOTICE.md"]
 dependencies = [
     "fastapi==0.136.3",
     "uvicorn==0.49.0",

@@ -16,6 +16,11 @@ class ProviderMonitor:
         if due is None:
             return
         item, baseline, previous = due
+        with self.store.item_operation(item["id"]) as admitted:
+            if admitted:
+                self._check_item(provider, now, item, baseline, previous)
+
+    def _check_item(self, provider, now, item, baseline, previous):
         observed = None
         with self.connector(provider) as service:
             if service is None:

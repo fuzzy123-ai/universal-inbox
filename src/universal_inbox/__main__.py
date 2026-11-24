@@ -225,13 +225,20 @@ def run(options):
                 raise ValueError()
             connections = Connections(store, profiles, options.local_nextcloud_folder or (FOLDER,))
             cleanup.callback(connections.start())
+        deletion_adapters = None
+        if getattr(options, "deletion_link", False):
+            from .deletion_link import DeletionLink, SOCKET
+            deletion_link = DeletionLink(SOCKET)
+            cleanup.callback(deletion_link.close)
+            deletion_adapters = deletion_link.adapters()
         app = create_app(store, port, token, paperless=paperless, nextcloud=nextcloud,
                          paperless_auto=options.paperless_auto, connections=connections,
                          nextcloud_login_url=options.nextcloud_login_url,
                          android_web_app=options.android_web_app, intranet=options.intranet,
                          intranet_auth=intranet_auth, mobile_tunnel=options.mobile_tunnel, cleanup=cleanup,
                          cloudflare_access=options.cloudflare_access, import_review=import_review,
-                         downloads=options.downloads, cloudflare_desktop_owner=options.cloudflare_desktop_owner)
+                         downloads=options.downloads, cloudflare_desktop_owner=options.cloudflare_desktop_owner,
+                         deletion_adapters=deletion_adapters)
         if options.intranet is not None:
             start_intranet(app, options.intranet, options.intranet_cert, options.intranet_key, cleanup)
         if options.mobile_tunnel is not None:
@@ -272,6 +279,7 @@ def main():
     parser.add_argument("--paperless-auto", action="store_true",
                         help="Automatically send newly stored eligible documents to configured Paperless.")
     parser.add_argument("--nextcloud-link", action="store_true")
+    parser.add_argument("--deletion-link", action="store_true", help="Enable the private native deletion broker in the owner-only Podman deployment.")
     parser.add_argument("--android-web-app", action="store_true", help="Enable the local Android web-app pilot.")
     parser.add_argument("--downloads-dir", type=Path, help="Absolute path to the read-only download catalogue.")
     parser.add_argument("--downloads-manifest-sha256", help="Independently approved lowercase download manifest SHA-256.")
@@ -368,6 +376,9 @@ def main():
         if options.android_web_app and options.pod_pilot and options.mobile_tunnel is None:
             raise ValueError()
         if options.paperless_auto and not options.paperless_link:
+            raise ValueError()
+        if options.deletion_link and not (options.pod_pilot and options.cloudflare_desktop_owner
+                                          and options.nextcloud_link and options.paperless_link):
             raise ValueError()
         if (options.paperless_link or options.nextcloud_link) and not options.pod_pilot:
             raise ValueError()

@@ -2,6 +2,21 @@
 
 const byId = (id) => document.getElementById(id);
 const previewModule = import("./file-preview.mjs");
+const fileActionsModule = import("./desktop-file-actions.mjs");
+let fileActions;
+void fileActionsModule.then(module => {
+  fileActions = module;
+  const queue = button("outline file-deletion-queue-trigger", "Vorgemerkte Löschungen");
+  queue.id = "deletion-queue-open";
+  queue.prepend(icon("clock"));
+  queue.setAttribute("aria-haspopup", "dialog");
+  queue.addEventListener("click", () => {
+    if (!token) return;
+    void module.openDeletionQueue({anchor: queue, request, signal: sessionController.signal, onChanged: deletionChanged});
+  });
+  byId("list-bottom").append(queue);
+  if (token) renderList();
+}).catch(() => {});
 let uploadIntake;
 let intakeEditing;
 void import("./intake-fields.mjs").then(module => {
@@ -187,6 +202,7 @@ function loseSession() {
   if (indicatorsTimer) clearInterval(indicatorsTimer);
   if (backendTimer) clearInterval(backendTimer);
   sessionController.abort();
+  fileActions?.closeFileActions();
   localFolderPreparation?.close();
   localFolderPreparation = null;
   importReview?.clear();
@@ -407,7 +423,7 @@ function makeFileRow(item) {
   const fileLabel = node("span");
   fileLabel.append(node("bdi", "", item.filename), node("small", "file-meta",
     (families[item.family] || families.unknown)[0] + " · " + sizeLabel(item.size_bytes)));
-  name.append(icon((families[item.family] || families.unknown)[1]), fileLabel);
+  name.append(fileActions ? fileActions.createFileIcon(item.filename) : icon((families[item.family] || families.unknown)[1]), fileLabel);
   name.addEventListener("click", () => selectItem(item, "preview", name));
   nameCell.append(name);
   row.addEventListener("dblclick", event => {
@@ -435,9 +451,21 @@ function makeFileRow(item) {
   statusElement.setAttribute("aria-describedby", tooltip.id);
   statusWrap.append(statusElement, tooltip);
   statusCell.append(statusWrap);
-  const details = button("icon-button", "Details anzeigen für " + item.filename, "dots");
+  const details = button("icon-button", "Dateiaktionen für " + item.filename, "dots");
   details.dataset.action = "details";
-  details.addEventListener("click", () => selectItem(item, "details", details));
+  details.setAttribute("aria-haspopup", "menu");
+  details.setAttribute("aria-expanded", "false");
+  details.addEventListener("click", () => {
+    if (details.getAttribute("aria-expanded") === "true") {
+      fileActions?.closeFileActions();
+      return;
+    }
+    void fileActionsModule.then(module => {
+      if (sessionController.signal.aborted || !details.isConnected) return;
+      module.openFileMenu({anchor: details, item, request, signal: sessionController.signal, onChanged: deletionChanged,
+        onDetails: () => selectItem(item, "details", details)});
+    }).catch(() => report(byId("feedback"), "Dateiaktionen konnten nicht geladen werden. Bitte lade die Seite neu.", true));
+  });
   row.insertCell().append(details);
   return row;
 }
@@ -488,11 +516,18 @@ function renderList() {
   byId("load-more").hidden = !more;
   byId("load-more").disabled = state.busy;
   byId("load-more").textContent = state.busy ? "Wird geladen …" : "Mehr Dateien laden";
-  byId("list-bottom").hidden = !more && items.length === 0;
+  byId("list-bottom").hidden = !token;
   const visible = formattedTotal(items.length);
   byId("list-count").textContent = state.family === "all"
     ? visible + " von " + formattedTotal(state.total) + " Dateien"
     : visible + " angezeigt";
+}
+
+async function deletionChanged() {
+  if (!token) return;
+  closeDetail();
+  closeGlobalSearch();
+  await Promise.allSettled([loadItems(), loadCounts()]);
 }
 
 function listMessage(more) {

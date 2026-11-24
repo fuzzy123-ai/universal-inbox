@@ -19,6 +19,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from . import __version__
 from .android import AndroidPairing, DEVICE_ROUTES, DeviceUnauthorized, add_android_routes, device_principal
 from .downloads import download_path
+from .deletion import Deletions, DeletionUnavailable
 from .import_review import add_import_review_routes
 from .intake import read_intake
 from .connections import ACTIONS, NAMES, ConnectionProblem, check_service_access
@@ -26,7 +27,7 @@ from .intranet_auth import FORM_PATHS, LOGIN_PATH, LOGOUT_PATH, IntranetUnauthor
 from .paperless import MAX_DOCUMENT_BYTES, Paperless, SUFFIXES as PAPERLESS_SUFFIXES
 from .provider_status import ProviderMonitor
 from .processing import PLAIN_TEXT_SUFFIXES, PREVIEW_CHARS, TEXT_BYTES
-from .store import ITEM_ID, OriginalUnavailable, STATUSES, UploadTooLarge
+from .store import ITEM_ID, OriginalUnavailable, STATUSES, StoreBusy, UploadTooLarge
 
 
 WEB_ROOT = Path(__file__).with_name("web")
@@ -95,6 +96,7 @@ MESSAGES = {
     "original_unavailable": "The stored original is unavailable.",
     "ui_unavailable": "The local Inbox web bundle is unavailable.",
     "storage_unavailable": "Inbox storage is temporarily unavailable.",
+    "deletion_unavailable": "This item cannot be scheduled or restored in its current state.",
     "paperless_unconfigured": "Paperless is not connected.",
     "paperless_ineligible": "This file is outside the Paperless import limits.",
     "archive_preview_unavailable": "No verified PDF archive preview is available.",
@@ -133,18 +135,25 @@ def error(code, status):
 
 DESKTOP_ASSETS = frozenset({"/desktop/", "/surface.mjs", "/inbox-mark.svg", "/import-review.css",
                             "/import-review.mjs", "/nextcloud-source.mjs", "/filesystem-source.mjs", "/local-folder.mjs",
-                            "/office-preview.mjs", "/model-preview.mjs"})
+                            "/office-preview.mjs", "/model-preview.mjs", "/desktop-file-actions.mjs"}) | frozenset(
+    f"/file-icons/{name}.svg" for name in (
+        "blank", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "odt", "ods",
+        "jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "tif", "tiff", "zip", "7z", "rar", "tar", "gz",
+        "mp3", "wav", "ogg", "flac", "mp4", "mov", "avi", "mkv", "eml", "msg", "stl", "step", "dxf", "dwg",
+        "psd", "json", "xml", "html", "css", "js", "py", "exe",
+    )
+)
 
 
 def desktop_api_allowed(path, method):
     if method in {"GET", "HEAD"}:
         return path in {"/api/health", "/api/capabilities", "/api/items", "/api/provider-status",
                         "/api/connections", "/api/intake/paperless-tags", "/api/import/sources",
-                        "/api/import/catalog", "/api/import/preview"} or bool(re.fullmatch(
-            r"/api/items/[0-9a-f]{32}(?:/(?:preview|download|receipt|nextcloud(?:/verify)?|paperless(?:/summary|/preview)?))?", path
+                        "/api/import/catalog", "/api/import/preview", "/api/deletions"} or bool(re.fullmatch(
+            r"/api/items/[0-9a-f]{32}(?:/(?:preview|download|receipt|deletion|nextcloud(?:/verify)?|paperless(?:/summary|/preview)?))?", path
         )) or bool(re.fullmatch(r"/api/connections/(?:nextcloud|paperless)/reachability", path))
     return method == "POST" and (path in {"/api/items", "/api/import/folders", "/api/import/decisions"} or bool(re.fullmatch(
-        r"/api/items/[0-9a-f]{32}/(?:analyse|paperless)", path
+        r"/api/items/[0-9a-f]{32}/(?:analyse|paperless|deletion(?:/restore)?)", path
     )) or bool(re.fullmatch(r"/api/connections/(?:nextcloud|paperless)/test", path)))
 
 
@@ -330,7 +339,7 @@ def _disposition(name):
 def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextcloud=None, paperless_auto=False,
                connections=None, android_web_app=False, intranet=None, intranet_auth=None, mobile_tunnel=None,
                nextcloud_login_url=None, cleanup=None, cloudflare_access=None, import_review=None, downloads=None,
-               cloudflare_desktop_owner=False):
+               cloudflare_desktop_owner=False, deletion_adapters=None, deletion_clock=None):
     if cloudflare_desktop_owner and (cloudflare_access is None or mobile_tunnel is None):
         raise ValueError("Desktop owner web requires an owner-only Cloudflare Access tunnel")
     if intranet is not None and mobile_tunnel is not None:
@@ -397,6 +406,8 @@ def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextclo
     android = AndroidPairing(store, mobile_origin) if android_web_app else None
     archive_preview_slot = BoundedSemaphore(1)
     paperless_summary_slot = BoundedSemaphore(1)
+    deletion_options = {} if deletion_clock is None else {"clock": deletion_clock}
+    deletions = Deletions(store, adapters=deletion_adapters, **deletion_options)
 
     class ArchivePreviewResponse(Response):
         async def __call__(self, scope, receive, send):
@@ -425,6 +436,7 @@ def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextclo
             OSError: storage_error,
             sqlite3.Error: storage_error,
             OriginalUnavailable: original_error,
+            StoreBusy: storage_error,
             Exception: unexpected_error,
         },
     )
@@ -688,6 +700,57 @@ def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextclo
         found = store.preview(item_id)
         return found if found is not None else error("not_found", 404)
 
+    @api.get("/api/items/{item_id}/deletion")
+    def deletion_readiness(item_id: str):
+        found = deletions.capability(item_id)
+        return found if found is not None else error("not_found", 404)
+
+    @api.get("/api/deletions")
+    def deletion_queue(request: Request):
+        pairs = list(request.query_params.multi_items())
+        if len({key for key, _ in pairs}) != len(pairs) or any(key not in {"limit", "offset"} for key, _ in pairs):
+            return error("invalid_request", 400)
+        try:
+            limit = _number(request.query_params.get("limit", "100"), 1, 100)
+            offset = _number(request.query_params.get("offset", "0"), 0, 2**31 - 1)
+            return deletions.list(limit, offset)
+        except ValueError:
+            return error("invalid_request", 400)
+
+    async def deletion_command(request, item_id, *, restore=False):
+        if request.scope.get("query_string") or request.headers.getlist("content-type") != ["application/json"]:
+            return error("invalid_request", 400)
+        body = bytearray()
+        try:
+            async for part in request.stream():
+                if len(body) + len(part) > 4096:
+                    return error("invalid_request", 400)
+                body.extend(part)
+        except ClientDisconnect:
+            return error("upload_interrupted", 400)
+        def unique_object(pairs):
+            if len(dict(pairs)) != len(pairs):
+                raise ValueError()
+            return dict(pairs)
+        try:
+            value = json.loads(body, object_pairs_hook=unique_object)
+            if not isinstance(value, dict) or (bool(value) if restore else set(value) != {"confirm"} or value["confirm"] is not True):
+                return error("invalid_request", 400)
+            operation = deletions.restore if restore else deletions.schedule
+            return await run_in_threadpool(operation, item_id)
+        except (ValueError, TypeError, UnicodeError, RecursionError):
+            return error("invalid_request", 400)
+        except DeletionUnavailable:
+            return error("deletion_unavailable", 409)
+
+    @api.post("/api/items/{item_id}/deletion")
+    async def schedule_deletion(request: Request, item_id: str):
+        return await deletion_command(request, item_id)
+
+    @api.post("/api/items/{item_id}/deletion/restore")
+    async def restore_deletion(request: Request, item_id: str):
+        return await deletion_command(request, item_id, restore=True)
+
     @api.get("/api/items/{item_id}/download")
     def download(item_id: str):
         found = store.get(item_id)
@@ -868,6 +931,8 @@ def create_app(store, port, token, *, web_root=WEB_ROOT, paperless=None, nextclo
                  if service is not None or connections is not None]
     if cleanup is not None and providers:
         cleanup.callback(ProviderMonitor(store, lambda name: connector(name, wait=False)).start(providers))
+    if cleanup is not None and deletion_adapters is not None:
+        cleanup.callback(deletions.start())
     return LocalBoundary(api, port, token, android=android_web_app, intranet=intranet,
                          intranet_auth=intranet_auth, mobile_tunnel=mobile_tunnel, cloudflare_access=cloudflare_access,
                          downloads=downloads, cloudflare_desktop_owner=cloudflare_desktop_owner)

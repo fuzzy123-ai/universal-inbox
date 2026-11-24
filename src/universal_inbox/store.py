@@ -75,6 +75,31 @@ CREATE TABLE IF NOT EXISTS nextcloud_transfers (
 );
 CREATE INDEX IF NOT EXISTS nextcloud_due ON nextcloud_transfers (state, next_attempt, item_id);
 
+CREATE TABLE IF NOT EXISTS deletion_requests (
+    item_id TEXT PRIMARY KEY REFERENCES items(id),
+    request_id TEXT NOT NULL UNIQUE,
+    state TEXT NOT NULL CHECK(state IN ('pending', 'purging')),
+    requested_at REAL NOT NULL,
+    delete_after REAL NOT NULL,
+    local_state TEXT NOT NULL DEFAULT 'ready',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_attempt REAL NOT NULL DEFAULT 0,
+    reason TEXT
+);
+CREATE TABLE IF NOT EXISTS deletion_bindings (
+    item_id TEXT NOT NULL REFERENCES items(id),
+    provider TEXT NOT NULL CHECK(provider IN ('nextcloud', 'paperless')),
+    binding TEXT NOT NULL,
+    PRIMARY KEY(item_id, provider)
+);
+CREATE TABLE IF NOT EXISTS deletion_targets (
+    item_id TEXT NOT NULL REFERENCES deletion_requests(item_id),
+    provider TEXT NOT NULL,
+    binding TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'ready',
+    PRIMARY KEY(item_id, provider)
+);
+
 CREATE TABLE IF NOT EXISTS provider_checks (
     item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
     provider TEXT NOT NULL CHECK (provider IN ('nextcloud', 'paperless')),
@@ -232,6 +257,9 @@ class Store:
         self._analysis_lock = Condition()
         self._analysing = set()
         self._closing = Event()
+        self._lifecycle = Condition()
+        self._item_admissions = {}
+        self._exclusive_items = set()
         self._owner = None
 
     def __enter__(self):
@@ -268,6 +296,8 @@ class Store:
 
     def __exit__(self, *exc):
         self._closing.set()
+        with self._lifecycle:
+            self._lifecycle.wait_for(lambda: not self._item_admissions)
         # An interrupted ASGI request may have left a synchronous worker
         # running. Keep ownership until admitted catalogue writes are done.
         with self._publication_lock, self._analysis_lock:
@@ -285,6 +315,37 @@ class Store:
                 yield db
         finally:
             db.close()
+
+    @contextmanager
+    def item_operation(self, item_id, *, exclusive=False, deletion=False):
+        """Admit complete item operations, not merely scheduler selection.
+
+        The condition is released before IO. Scheduling uses an exclusive
+        admission to prevent work starting between verification and its CAS.
+        Store's OS ownership lock excludes other Store processes.
+        """
+        with self._lifecycle:
+            with self._connect() as db:
+                held = db.execute("SELECT 1 FROM deletion_requests WHERE item_id=?", (item_id,)).fetchone()
+                exists = db.execute("SELECT 1 FROM items WHERE id=? AND published=1", (item_id,)).fetchone()
+            admitted = bool(exists) and not self._closing.is_set() and item_id not in self._exclusive_items and (
+                deletion or not held
+            ) and (not exclusive or not self._item_admissions.get(item_id))
+            if admitted:
+                self._item_admissions[item_id] = self._item_admissions.get(item_id, 0) + 1
+                if exclusive:
+                    self._exclusive_items.add(item_id)
+        try:
+            yield admitted
+        finally:
+            if admitted:
+                with self._lifecycle:
+                    self._item_admissions[item_id] -= 1
+                    if not self._item_admissions[item_id]:
+                        del self._item_admissions[item_id]
+                    if exclusive:
+                        self._exclusive_items.remove(item_id)
+                    self._lifecycle.notify_all()
 
     def mobile_sessions(self, scope, now):
         with self._connect() as db:
@@ -338,40 +399,65 @@ class Store:
                 ).fetchone()
             if previous is not None:
                 prior_id = previous["id"]
-                if previous["published"]:
-                    self.original(prior_id, previous["size_bytes"])
-                    if queue_nextcloud:
-                        with self._connect() as db:
-                            self._enqueue_nextcloud(db, prior_id)
-                    return self.get(prior_id), True
-                if self._finish_publication(prior_id, previous["size_bytes"]):
-                    if queue_nextcloud:
-                        with self._connect() as db:
-                            self._enqueue_nextcloud(db, prior_id)
-                    return self.get(prior_id), True
+                with self._lifecycle, self._connect() as db:
+                    if prior_id in self._exclusive_items or db.execute(
+                        "SELECT 1 FROM deletion_requests WHERE item_id=?", (prior_id,)
+                    ).fetchone():
+                        raise StoreBusy()
+                    # The publication lock prevents another receive, while this
+                    # admission fences a deletion until duplicate handling ends.
+                    self._item_admissions[prior_id] = self._item_admissions.get(prior_id, 0) + 1
+                try:
+                    duplicate = self._receive_duplicate(previous, queue_nextcloud)
+                    if duplicate is not None:
+                        return duplicate
+                finally:
+                    with self._lifecycle:
+                        self._item_admissions[prior_id] -= 1
+                        if not self._item_admissions[prior_id]:
+                            del self._item_admissions[prior_id]
+                        self._lifecycle.notify_all()
+            return self._receive_new(upload, filename, relative, classification, digest, queue_nextcloud, paperless_eligibility, intake)
+
+    def _receive_duplicate(self, previous, queue_nextcloud):
+        prior_id = previous["id"]
+        if previous["published"]:
+            self.original(prior_id, previous["size_bytes"])
+            if queue_nextcloud:
                 with self._connect() as db:
-                    self._forget_pending(db, prior_id)
-            # Commit a pending reservation before moving the only complete copy.
-            # Once reserved, even a failed promotion leaves the bytes for recovery.
-            upload.reserved = True
-            with self._connect() as db:
-                db.execute(
-                    """INSERT INTO items
-                       (id, filename, relative_path, size_bytes, sha256, created_at, family, reason_codes, intake)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (upload.id, filename, relative, upload.size, digest,
-                     datetime.now(timezone.utc).isoformat(), classification.family,
-                     json.dumps(classification.reasons), json.dumps(intake or {})),
-                )
-                if queue_nextcloud:
-                    self._enqueue_nextcloud(db, upload.id)
-                if (paperless_eligibility is not None and "type_mismatch" not in classification.reasons
-                        and paperless_eligibility({"filename": filename, "family": classification.family,
-                                                   "size_bytes": upload.size})):
-                    db.execute("INSERT INTO paperless_automatic (item_id) VALUES (?)", (upload.id,))
-            if not self._finish_publication(upload.id, upload.size):
-                raise OriginalUnavailable()
-            return self.get(upload.id), False
+                    self._enqueue_nextcloud(db, prior_id)
+            return self.get(prior_id), True
+        if self._finish_publication(prior_id, previous["size_bytes"]):
+            if queue_nextcloud:
+                with self._connect() as db:
+                    self._enqueue_nextcloud(db, prior_id)
+            return self.get(prior_id), True
+        with self._connect() as db:
+            self._forget_pending(db, prior_id)
+        return None
+
+    def _receive_new(self, upload, filename, relative, classification, digest, queue_nextcloud, paperless_eligibility, intake):
+        # Commit a pending reservation before moving the only complete copy.
+        # Once reserved, even a failed promotion leaves the bytes for recovery.
+        upload.reserved = True
+        with self._connect() as db:
+            db.execute(
+                """INSERT INTO items
+                   (id, filename, relative_path, size_bytes, sha256, created_at, family, reason_codes, intake)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (upload.id, filename, relative, upload.size, digest,
+                 datetime.now(timezone.utc).isoformat(), classification.family,
+                 json.dumps(classification.reasons), json.dumps(intake or {})),
+            )
+            if queue_nextcloud:
+                self._enqueue_nextcloud(db, upload.id)
+            if (paperless_eligibility is not None and "type_mismatch" not in classification.reasons
+                    and paperless_eligibility({"filename": filename, "family": classification.family,
+                                               "size_bytes": upload.size})):
+                db.execute("INSERT INTO paperless_automatic (item_id) VALUES (?)", (upload.id,))
+        if not self._finish_publication(upload.id, upload.size):
+            raise OriginalUnavailable()
+        return self.get(upload.id), False
 
     def _finish_publication(self, item_id, size):
         destination = self._original_path(item_id)
@@ -408,17 +494,28 @@ class Store:
         return path, info
 
     def issue_android_receipt(self, item_id, principal):
+        with self.item_operation(item_id) as admitted:
+            if not admitted:
+                raise StoreBusy()
+            return self._issue_android_receipt(item_id, principal)
+
+    def _issue_android_receipt(self, item_id, principal):
         token = token_urlsafe(32)
         with self._connect() as db:
-            db.execute("INSERT INTO android_receipts VALUES (?, ?, ?)",
-                       (hashlib.sha256(token.encode("ascii")).digest(), principal, item_id))
+            inserted = db.execute("""INSERT INTO android_receipts
+                       SELECT ?,?,id FROM items WHERE id=? AND published=1
+                       AND NOT EXISTS(SELECT 1 FROM deletion_requests d WHERE d.item_id=items.id)""",
+                       (hashlib.sha256(token.encode("ascii")).digest(), principal, item_id)).rowcount
+            if not inserted:
+                raise StoreBusy()
         return token
 
     def android_receipt_item(self, token, principal):
         with self._connect() as db:
             return db.execute(
                 """SELECT i.id, i.size_bytes FROM android_receipts r JOIN items i ON i.id = r.item_id
-                   WHERE r.digest=? AND r.principal=? AND i.published=1""",
+                   WHERE r.digest=? AND r.principal=? AND i.published=1
+                     AND NOT EXISTS(SELECT 1 FROM deletion_requests d WHERE d.item_id=i.id)""",
                 (hashlib.sha256(token.encode("ascii")).digest(), principal),
             ).fetchone()
 
@@ -440,7 +537,9 @@ class Store:
             return None
         self._reconcile_analyses(item_id)
         with self._connect() as db:
-            return db.execute("SELECT * FROM items WHERE id = ? AND published = 1", (item_id,)).fetchone()
+            return db.execute("""SELECT * FROM items WHERE id = ? AND published = 1
+                              AND NOT EXISTS(SELECT 1 FROM deletion_requests d
+                                             WHERE d.item_id=items.id AND d.state='purging')""", (item_id,)).fetchone()
 
     @staticmethod
     def _forget_pending(db, item_id):
@@ -490,6 +589,7 @@ class Store:
             row = db.execute(
                 """SELECT items.* FROM nextcloud_transfers JOIN items ON items.id = nextcloud_transfers.item_id
                    WHERE items.published = 1 AND nextcloud_transfers.state = 'pending'
+                     AND NOT EXISTS(SELECT 1 FROM deletion_requests d WHERE d.item_id=items.id)
                      AND nextcloud_transfers.next_attempt <= ?
                    ORDER BY nextcloud_transfers.next_attempt, items.created_at, items.id LIMIT 1""",
                 (now,),
@@ -525,6 +625,7 @@ class Store:
                 """SELECT i.* FROM paperless_automatic a JOIN items i ON i.id = a.item_id
                    LEFT JOIN paperless_imports p ON p.item_id = i.id
                    WHERE i.published = 1 AND i.id > ? AND (p.state IS NULL OR p.state = 'queued')
+                     AND NOT EXISTS(SELECT 1 FROM deletion_requests d WHERE d.item_id=i.id)
                    ORDER BY i.id LIMIT ?""",
                 (after, limit),
             ).fetchall()
@@ -594,6 +695,7 @@ class Store:
                     FROM ({candidates}) t JOIN items i ON i.id = t.item_id
                     LEFT JOIN provider_checks c ON c.item_id = i.id AND c.provider = ?
                     WHERE i.published = 1 AND COALESCE(c.next_check, 0) <= ?
+                      AND NOT EXISTS(SELECT 1 FROM deletion_requests d WHERE d.item_id=i.id)
                     ORDER BY COALESCE(c.next_check, 0), i.id LIMIT 1""",
                 (provider, now),
             ).fetchone()
@@ -605,14 +707,15 @@ class Store:
         with self._connect() as db:
             db.execute(
                 """INSERT INTO provider_checks (item_id, provider, state, checked_at, next_check, baseline, observed)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)
+                   SELECT ?, ?, ?, ?, ?, ?, ? FROM items WHERE id=? AND published=1
+                   AND NOT EXISTS(SELECT 1 FROM deletion_requests d WHERE d.item_id=items.id)
                    ON CONFLICT(item_id, provider) DO UPDATE SET
                      state=excluded.state, checked_at=excluded.checked_at, next_check=excluded.next_check,
                      baseline=COALESCE(excluded.baseline, provider_checks.baseline),
                      observed=COALESCE(excluded.observed, provider_checks.observed)""",
                 (item_id, provider, state, now, now + delay,
                  json.dumps(baseline) if baseline is not None else None,
-                 json.dumps(observed) if observed is not None else None),
+                 json.dumps(observed) if observed is not None else None, item_id),
             )
 
     def provider_statuses(self, item_ids):
@@ -675,7 +778,7 @@ class Store:
         return self._item(self._row(item_id))
 
     def list(self, query, status, limit, offset):
-        filters = ["published = 1"]
+        filters = ["published = 1", "NOT EXISTS(SELECT 1 FROM deletion_requests d WHERE d.item_id=items.id)"]
         values = []
         if query:
             filters.append("(instr(fold(filename), ?) > 0 OR instr(fold(relative_path), ?) > 0 OR instr(fold(text), ?) > 0)")
@@ -735,6 +838,14 @@ class Store:
         }
 
     def analyse(self, item_id):
+        with self.item_operation(item_id) as admitted:
+            if not admitted:
+                if self.get(item_id) is None:
+                    return None
+                raise StoreBusy()
+            return self._analyse(item_id)
+
+    def _analyse(self, item_id):
         item = self.get(item_id)
         if item is None or item["status"] in {"ready", "needs_review"}:
             return item

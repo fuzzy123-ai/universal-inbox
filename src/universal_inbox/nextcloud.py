@@ -71,6 +71,12 @@ class Nextcloud:
             return response.status_code == 207
 
     def copy(self, store, item):
+        with store.item_operation(item["id"]) as admitted:
+            if not admitted:
+                return "deletion_pending"
+            return self._copy(store, item)
+
+    def _copy(self, store, item):
         path = self.path + quote(destination_name(item), safe="")
         try:
             original, _ = store.original(item["id"], item["size_bytes"])
@@ -237,9 +243,12 @@ class Nextcloud:
         item = store.nextcloud_due(time())
         if item is None:
             return False
-        outcome = self.copy(store, item)
-        if not self.stop.is_set():
-            store.finish_nextcloud(item["id"], outcome, time())
+        with store.item_operation(item["id"]) as admitted:
+            if not admitted:
+                return False
+            outcome = self.copy(store, item)
+            if not self.stop.is_set():
+                store.finish_nextcloud(item["id"], outcome, time())
         return True
 
     def run(self, store):

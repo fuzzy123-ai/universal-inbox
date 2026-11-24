@@ -1566,3 +1566,38 @@ progress::-moz-progress-bar { background-color: var(--blue); border-radius: 0; }
 @media (prefers-reduced-motion: reduce) {
   .ui *, .ui *::before, .ui *::after { animation: none !important; transition: none !important; }
 }
+
+/* Compact desktop actions preserve the file list and its existing visual hierarchy. */
+.file-name .file-type-icon { width: 32px; height: 32px; flex: 0 0 32px; object-fit: contain; }
+.file-context-menu { position: fixed; z-index: 100; width: max-content; max-width: calc(100vw - 16px); padding: .3rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: var(--ink); }
+.file-context-menu button { display: block; text-align: start; width: 100%; min-height: 40px; border: 0; border-radius: 3px; padding: .5rem .75rem; background: transparent; }
+.file-context-menu button:hover, .file-context-menu button:focus-visible { background: var(--blue-bg); }
+.file-context-menu .file-menu-danger { color: var(--red); }
+.file-deletion-dialog { width: min(34rem, calc(100vw - 2rem)); max-height: 90dvh; overflow: auto; padding: 1.5rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--ground); color: var(--ink); }
+.file-deletion-dialog::backdrop { background: #0009; }
+.file-deletion-dialog h2 { margin-block: 0 .5rem; }
+.file-deletion-name { font-weight: 600; overflow-wrap: anywhere; }
+.file-deletion-targets { list-style: none; padding: 0; margin-block: 1rem; }
+.file-deletion-targets li { padding-block: .5rem; border-bottom: 1px solid var(--line); }
+.file-deletion-policy { color: var(--muted); font-size: .9375rem; }
+.file-deletion-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; margin-top: 1.5rem; }
+@media (pointer: coarse) { .file-context-menu button { min-height: 48px; } }
+
+.file-deletion-confirm { display: flex; gap: .65rem; align-items: flex-start; min-height: 40px; margin-top: 1rem; }
+.file-deletion-confirm input { flex: 0 0 auto; margin-top: .3rem; }
+.file-delete-action:not(:disabled) { background: var(--red); border-color: var(--red); color: var(--on-red); }
+.file-deletion-queue-trigger { display: inline-flex; gap: .5rem; align-items: center; }
+.file-deletion-entry { display: flex; flex-direction: column; gap: .25rem; }
+.file-deletion-inspect { width: 100%; min-height: 40px; text-align: start; padding: .25rem 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 600; overflow-wrap: anywhere; }
+.file-deletion-inspect:hover { text-decoration: underline; text-underline-offset: .2em; }
+.file-deletion-entry small { color: var(--muted); }
+@media (pointer: coarse) { .file-deletion-confirm, .file-deletion-inspect { min-height: 48px; } }
+
+/* Keep recovery controls visible while the bounded queue itself scrolls. */
+.file-deletion-queue[open] { display: flex; flex-direction: column; max-height: min(42rem, calc(100dvh - 2rem)); overflow: hidden; }
+.file-deletion-queue > * { flex-shrink: 0; }
+.file-deletion-queue-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.file-deletion-queue-header h2 { margin: 0; align-self: center; }
+.file-deletion-queue-header .icon-button { flex: 0 0 auto; }
+.file-deletion-queue > .file-deletion-targets { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; margin-block: .5rem; }
+.file-deletion-queue > .file-deletion-actions { margin-top: 1rem; }

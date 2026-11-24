@@ -1,14 +1,14 @@
-name: Windows release candidate
+name: Isolated Firefox gate diagnostic
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: Stable version at the matching vVERSION tag
+        description: Reviewed source tag version
         required: true
         type: string
       privacy_source_sha256:
-        description: Source SHA-256 approved after manual privacy review
+        description: Approved source identity
         required: true
         type: string
 
@@ -16,61 +16,101 @@ permissions:
   contents: read
 
 jobs:
-  candidate:
+  diagnostic:
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 15
     steps:
-      - name: Validate release inputs
-        id: inputs
+      - name: Validate exact diagnostic source
         shell: pwsh
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
-          RELEASE_PRIVACY_SHA256: ${{ inputs.privacy_source_sha256 }}
+          DIAGNOSTIC_VERSION: ${{ inputs.version }}
+          DIAGNOSTIC_SOURCE: ${{ inputs.privacy_source_sha256 }}
         run: |
-          if ($env:RELEASE_VERSION -cnotmatch '\A(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}\z' -or
-              $env:RELEASE_PRIVACY_SHA256 -cnotmatch '\A[0-9a-f]{64}\z') {
-            throw 'Invalid release inputs'
+          if ($env:DIAGNOSTIC_VERSION -cne '0.1.11' -or
+              $env:DIAGNOSTIC_SOURCE -cne 'fe00dc9650ac2297846c77837a3bab1f013f62a1d1a5624899b0cb36dd444c66') {
+            throw 'Unapproved diagnostic source'
           }
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "version=$env:RELEASE_VERSION"
-
-      - name: Check out the release tag
+      - name: Check out immutable product source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/v${{ steps.inputs.outputs.version }}
-          fetch-depth: 0
+          ref: refs/tags/v0.1.11
           persist-credentials: false
-
+      - name: Verify source commit
+        shell: pwsh
+        run: |
+          $revision = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $revision -cne '1a818ca303b26cdcc7b3490a46f9b244ab9df013') { throw 'Unexpected source commit' }
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
           package-manager-cache: false
-
-      - name: Build and test in an isolated workspace
-        id: build
+      - name: Install synthetic browser test dependencies
         shell: pwsh
         env:
-          UNIVERSAL_INBOX_RELEASE_CI: '1'
-          RELEASE_VERSION: ${{ steps.inputs.outputs.version }}
-          RELEASE_PRIVACY_SHA256: ${{ inputs.privacy_source_sha256 }}
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
         run: |
-          $outputDir = Join-Path $env:RUNNER_TEMP 'universal-inbox-release'
-          New-Item -ItemType Directory -Path $outputDir -ErrorAction Stop | Out-Null
-          python scripts/release.py build --version $env:RELEASE_VERSION `
-            --privacy-source-sha256 $env:RELEASE_PRIVACY_SHA256 --output-dir $outputDir
-          if ($LASTEXITCODE -ne 0) { throw 'Candidate gates failed' }
-          $candidate = Join-Path $outputDir "candidate-$env:RELEASE_VERSION"
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "candidate=$candidate"
-
-      - name: Upload the finished candidate
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: universal-inbox-candidate-${{ steps.inputs.outputs.version }}
-          path: ${{ steps.build.outputs.candidate }}
-          if-no-files-found: error
-          retention-days: 14
+          python -I -m venv .venv *> $null
+          if ($LASTEXITCODE -ne 0) { throw 'venv failed' }
+          .venv\Scripts\python.exe -I -m pip install '.[test,cloudflare-access,extraction]' *> $null
+          if ($LASTEXITCODE -ne 0) { throw 'Python dependencies failed' }
+          npm.cmd ci --no-audit --no-fund *> $null
+          if ($LASTEXITCODE -ne 0) { throw 'Node dependencies failed' }
+          npx.cmd --no-install playwright install firefox *> $null
+          if ($LASTEXITCODE -ne 0) { throw 'Firefox setup failed' }
+      - name: Run exact Firefox assertions with fixed failure projection
+        shell: pwsh
+        run: |
+          @'
+          "use strict";
+          const fs = require("node:fs"), path = require("node:path"), Module = require("node:module");
+          const {createHash} = require("node:crypto");
+          const file = path.resolve("tests/desktop-web.e2e.cjs");
+          let source = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
+          if (createHash("sha256").update(source).digest("hex") !== "c88a0682c85e641fdd3b6920c3cb2b4fea7ec6cf5f22aa3ec285ec2d375854d9") {
+            throw Error("Unreviewed browser harness");
+          }
+          const start = source.indexOf("})().catch(async(error)=>{");
+          const end = source.indexOf("}).finally(async()=>{", start);
+          if (start < 0 || end <= start) throw Error("Unexpected harness boundary");
+          const replacement = `})().catch(async(error)=>{
+            const known = /^(?:fixture-start|(?:desktop|narrow-desktop|pixel|pixel-landscape) (?:landing|upload|analyse|search|search-results|connections)|desktop PDF preview and download)$/;
+            const match = /desktop-web\\.e2e\\.cjs:(\\d+)/.exec(error.stack || "");
+            const line = match ? Number(match[1]) : null;
+            let metrics = null;
+            if (lastPage) {
+              try {
+                const observed = await lastPage.evaluate(() => ({
+                  searchPresent: !!document.querySelector("#search"),
+                  searchVisible: !!document.querySelector("#search")?.getClientRects().length,
+                  resultsHidden: document.querySelector("#global-search-results")?.hidden !== false,
+                  resultCount: Math.min(100, document.querySelectorAll(".search-hit").length),
+                  detailOpen: document.body.classList.contains("detail-open"),
+                }));
+                metrics = {
+                  searchPresent: observed?.searchPresent === true,
+                  searchVisible: observed?.searchVisible === true,
+                  resultsHidden: observed?.resultsHidden === true,
+                  resultCount: Number.isInteger(observed?.resultCount) && observed.resultCount >= 0 && observed.resultCount <= 100 ? observed.resultCount : 0,
+                  detailOpen: observed?.detailOpen === true,
+                };
+              } catch { metrics = null; }
+            }
+            console.log(JSON.stringify({schema:"inbox.firefox_diagnostic.v1",state:"failed",
+              phase:known.test(step)?step:"other",sourceLine:Number.isInteger(line)&&line>0&&line<1000?line:null,
+              error:["AssertionError","TimeoutError","TypeError","Error","SyntaxError"].includes(error.name)?error.name:"other",
+              metrics}));
+            process.exitCode=1;
+          `;
+          source = source.slice(0, start) + replacement + source.slice(end);
+          process.argv = [process.execPath, file, "--browser=firefox", "--skip-screenshots"];
+          const test = new Module(file, module);
+          test.filename = file; test.paths = Module._nodeModulePaths(path.dirname(file));
+          console.log(JSON.stringify({schema:"inbox.firefox_diagnostic.v1",state:"started",sourceVerified:true}));
+          test._compile(source, file);
+          '@ | node.exe - 2>$null
+          if ($LASTEXITCODE -ne 0) { throw 'Synthetic Firefox assertions failed' }

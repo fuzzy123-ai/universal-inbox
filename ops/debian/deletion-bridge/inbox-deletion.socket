@@ -1,0 +1,11 @@
+[Unit]
+Description=Private Universal Inbox deletion capability socket
+
+[Socket]
+ListenStream=%t/ui-pilot-inbox-delete/bridge.sock
+SocketMode=0600
+DirectoryMode=0700
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

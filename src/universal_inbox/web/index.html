@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="de" class="ui">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <title>Universal Inbox</title>
+  <link rel="icon" href="./inbox-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./app.css">
+  <link rel="stylesheet" href="./import-review.css">
+  <script src="./app.js" defer></script>
+  <script type="module" src="./app-download.mjs"></script>
+</head>
+<body>
+  <svg class="symbol-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M5.1 4.5h13.8a1.8 1.8 0 0 1 1.7 1.2l2 7.1v4.5a2.2 2.2 0 0 1-2.2 2.2H3.6a2.2 2.2 0 0 1-2.2-2.2v-4.5l2-7.1a1.8 1.8 0 0 1 1.7-1.2Z"/><path d="M1.5 13h6.6l1.5 2.3h4.8l1.5-2.3h6.6"/></symbol>
+    <symbol id="i-intake" viewBox="0 0 64 48"><path d="M18 20h-9a4 4 0 0 0-4 3.2l-3 15a5 5 0 0 0 5 6h50a5 5 0 0 0 5-6l-3-15a4 4 0 0 0-4-3.2h-9M32 5v24M22.5 19.5 32 29l9.5-9.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="7.3"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-files" viewBox="0 0 24 24"><path d="M14 22H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h8l4 4v11a2 2 0 0 1-2 2ZM12 5v4h5M8 2h8l5 5v11"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9ZM14 2v7h7"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M14 2H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9ZM14 2v7h7M7 12h10M7 15h10M7 18h6"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m2 18 5-5 5 5 5-7 5 5"/></symbol>
+    <symbol id="i-audio" viewBox="0 0 24 24"><path d="M2 10v4m5-8v12m5-15v18m5-14v10m5-7v4"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m10 8 6 4-6 4Z"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><path d="M14 2H5a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9ZM14 2v7h7M9 3h1m-1 4h1m-1 4h1m-1 4h1m-1 4h1"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 2 10 5.5v9L12 22 2 16.5v-9ZM2 7.5 12 13l10-5.5M12 13v9"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 6 10 7 10-7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2Z"/></symbol>
+    <symbol id="i-tune" viewBox="0 0 24 24"><path d="M2 5h4m4 0h12M2 12h12m4 0h4M2 19h6m4 0h10"/><circle cx="8" cy="5" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="19" r="2"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="m15 2-4 4m10 1-4 4M8 4l12 12M9 6l-5 5a4.9 4.9 0 0 0 7 7l5-5M5 19l-3 3"/></symbol>
+    <symbol id="i-drive" viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 1.8 1.3l2.2 7.2V18a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-4.5l2.2-7.2A2 2 0 0 1 5 5ZM1 14h22M5 17h2"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m10 5-7 7 7 7M3 12h18"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="M7 3v18m-4-4 4 4 4-4m6 4V3m-4 4 4-4 4 4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m7.8 12 2.8 2.8 5.6-5.6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5v6l3.5 2.3"/></symbol>
+    <symbol id="i-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.7 2.7 0 1 1 4.3 2.2c-1 .7-1.6 1-1.6 2.3m0 3.1v.1"/></symbol>
+    <symbol id="i-cross" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="m10 3-.6 2.1-1.6.9-2.1-.5-2 3.5 1.5 1.6v1.8l-1.5 1.6 2 3.5 2.1-.5 1.6.9.6 2.1h4l.6-2.1 1.6-.9 2.1.5 2-3.5-1.5-1.6v-1.8l1.5-1.6-2-3.5-2.1.5-1.6-.9L14 3z"/><circle cx="12" cy="11.5" r="2.8"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6m0-10v.3"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v6m0 4v.3"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M3 21c4-4 6-8 12-12m-9 9C1 7 14 5 21 3c-2 8-4 18-15 15Z"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6 19a5 5 0 1 1 1-9.9A6.3 6.3 0 0 1 19.2 11 4 4 0 0 1 18 19Z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m2 10 20-7-5 18-5-5-4 3 1-6Zm7 3 13-10"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#main-heading">Zum Inhalt</a>
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-mark" src="./inbox-mark.svg" width="27" height="27" alt="">
+      <span>Universal Inbox</span>
+    </div>
+    <nav class="header-navigation" aria-label="Bereiche">
+      <div class="nav-group">
+        <button class="nav-button" type="button" data-view="inbox" aria-current="page">
+          <svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg>
+          <span>Eingang</span>
+          <span id="inbox-count" class="nav-count" hidden></span>
+        </button>
+        <button class="nav-button" type="button" data-view="review">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <span>Prüfen</span>
+          <span id="review-count" class="nav-count review-count" hidden></span>
+        </button>
+        <button class="nav-button" type="button" data-view="files">
+          <svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>
+          <span>Alle Dateien</span>
+        </button>
+        <button id="import-nav" class="nav-button" type="button" data-view="import" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
+          <span>Import</span>
+        </button>
+      </div>
+      <div class="nav-group">
+        <button class="nav-button" type="button" data-view="rules">
+          <svg class="icon" aria-hidden="true"><use href="#i-tune"/></svg>
+          <span>Regeln</span>
+        </button>
+        <button class="nav-button" type="button" data-view="connections">
+          <svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg>
+          <span>Verbindungen</span>
+        </button>
+      </div>
+    </nav>
+    <form class="search" role="search" aria-label="Dateisuche">
+      <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+      <label class="sr-only" for="search">Dateien durchsuchen</label>
+      <input type="search" id="search" placeholder="Dateien durchsuchen" autocomplete="off" spellcheck="false" aria-controls="global-search-results" disabled>
+      <section id="global-search-results" class="search-results" aria-label="Suchergebnisse" hidden>
+        <p id="global-search-message" role="status"></p>
+        <ul id="global-search-list" class="plain-list"></ul>
+        <button id="global-search-more" class="button outline" type="button" hidden>Weitere Treffer</button>
+      </section>
+    </form>
+    <nav id="connection-indicators" class="connection-indicators" aria-label="Aktive Verbindungen" hidden></nav>
+    <details class="app-download">
+      <summary title="App herunterladen">
+        <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+        <span>App herunterladen</span>
+      </summary>
+      <div class="app-download-options">
+        <section aria-label="Windows">
+          <strong>Windows</strong>
+          <p data-windows-status role="status">Download derzeit nicht verfügbar.</p>
+          <a class="button outline" data-windows-download hidden>Windows x64 herunterladen</a>
+        </section>
+        <section aria-label="Android">
+          <strong>Android</strong>
+          <p data-android-status role="status">Öffne die Inbox auf deinem Android-Gerät in Chrome. Wähle im Browsermenü „Zum Startbildschirm hinzufügen“ und dann „Installieren“, falls Chrome diese Option anbietet.</p>
+          <button class="button outline" type="button" data-android-install hidden>Android-App installieren</button>
+        </section>
+      </div>
+    </details>
+    <button class="button icon-button header-settings" id="open-settings" type="button" aria-label="Einstellungen" title="Einstellungen">
+      <svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg>
+    </button>
+  </header>
+
+  <div class="workspace">
+    <section class="drop-zone slot" id="drop-zone" aria-labelledby="drop-heading">
+      <div>
+        <h2 class="kopf" id="drop-heading"><span class="drop-ready">Einwurf</span><span class="drop-open">Einwurf offen</span></h2>
+        <span class="schlitz" aria-hidden="true"></span>
+        <p><span class="drop-ready" id="drop-ready-message">Dateien hier ablegen.</span><span class="drop-open">Loslassen zum Einwerfen.</span></p>
+        <small id="drop-source-note">Originale bleiben erhalten.</small>
+      </div>
+      <div class="slot-actions">
+        <button class="btn voll" id="add-files" type="button" disabled>Dateien wählen</button>
+        <button class="btn" id="add-folder" type="button" disabled hidden>Ordner wählen</button>
+      </div>
+    </section>
+
+    <main class="main">
+      <div class="main-header">
+        <div class="main-title">
+          <h1 id="main-heading" tabindex="-1">Eingang</h1>
+          <p id="main-description">Ein Platz für alles, was ankommt.</p>
+        </div>
+      </div>
+
+      <section id="session-message" class="notice error-notice" aria-labelledby="session-title" hidden>
+        <svg class="icon" aria-hidden="true"><use href="#i-warning"/></svg>
+        <div>
+          <h2 id="session-title">Sitzung nicht verfügbar</h2>
+          <p>Starte Universal Inbox erneut, um eine neue Sitzung zu öffnen.</p>
+        </div>
+      </section>
+
+      <input type="file" id="file-picker" multiple hidden>
+      <input type="file" id="folder-picker" webkitdirectory multiple hidden>
+      <p id="feedback" class="feedback" role="status"></p>
+      <div id="upload-intake" class="upload-intake" hidden></div>
+
+      <section id="transfer-section" class="transfers" aria-labelledby="transfer-heading" hidden>
+        <div class="transfer-heading">
+          <h2 id="transfer-heading">Übertragungen</h2>
+        </div>
+        <p id="transfer-summary" class="preview-caption" role="status"></p>
+        <ul id="transfer-list" class="plain-list"></ul>
+        <details class="completed-transfers" id="completed-transfers" hidden>
+          <summary id="completed-transfers-toggle">Abgeschlossene Uploads</summary>
+          <ul id="completed-transfer-list" class="plain-list"></ul>
+          <button class="link-button" id="clear-completed" type="button">Abgeschlossene ausblenden</button>
+        </details>
+      </section>
+
+      <section id="library" aria-label="Dateiliste">
+        <div id="review-filters" class="filter-bar" role="group" aria-label="Prüfstatus" hidden>
+          <button class="filter active" type="button" data-status="needs_review" aria-pressed="true">Prüfen</button>
+          <button class="filter" type="button" data-status="failed" aria-pressed="false">Fehlgeschlagen</button>
+        </div>
+        <div class="table-tools">
+          <div class="filter-bar" role="group" aria-label="Dateityp">
+            <button class="filter active" type="button" data-family="all" aria-pressed="true">Alle</button>
+            <button class="filter" type="button" data-family="documents" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>
+              Dokumente
+            </button>
+            <button class="filter" type="button" data-family="image" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>
+              Bilder
+            </button>
+            <label class="filter filter-select" id="other-filter-wrap">
+              <span class="sr-only">Weitere Dateitypen</span>
+              <select id="other-filter">
+                <option value="">Weitere</option>
+                <option value="audio">Audio</option>
+                <option value="video">Video</option>
+                <option value="archive">Archive</option>
+                <option value="message">Nachrichten</option>
+                <option value="asset">Projektdateien</option>
+                <option value="other">Andere Formate</option>
+              </select>
+              <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
+            </label>
+          </div>
+          <span class="sort-label">
+            <svg class="icon" aria-hidden="true"><use href="#i-sort"/></svg>
+            Neueste zuerst
+          </span>
+        </div>
+
+        <table class="file-table">
+          <caption class="sr-only">Dateien im aktuellen Bereich</caption>
+          <colgroup><col class="file-column"><col class="size-column"><col class="status-column"><col class="action-column"></colgroup>
+          <thead><tr><th scope="col">Datei</th><th scope="col" class="file-time">Uhrzeit</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Details</span></th></tr></thead>
+          <tbody id="file-rows"></tbody>
+        </table>
+        <div class="list-state" id="list-state" aria-live="polite">
+          <svg class="icon" id="list-state-icon" aria-hidden="true"><use href="#i-inbox"/></svg>
+          <p id="list-message">Dateien werden geladen …</p>
+          <button class="button outline" id="list-retry" type="button" hidden>Erneut laden</button>
+        </div>
+        <div class="list-bottom" id="list-bottom" hidden>
+          <span id="list-count"></span>
+          <button class="button outline" id="load-more" type="button" hidden>Mehr Dateien laden</button>
+        </div>
+      </section>
+
+      <section id="import-review" aria-labelledby="main-heading" hidden>
+        <p id="import-review-load" class="feedback" role="status">Importsichtung wird geladen …</p>
+      </section>
+
+      <section id="rules-panel" class="settings-panel rule-matrix" aria-label="Regeln" hidden>
+        <section class="rule-section" aria-labelledby="rule-heading">
+          <h2 id="rule-heading">Aktive Regeln</h2>
+          <dl id="rule-values" class="rule-values"></dl>
+        </section>
+        <section class="rule-section" aria-labelledby="format-heading">
+          <h2 id="format-heading">Vorschauformate</h2>
+          <dl id="preview-rules" class="rule-values"></dl>
+        </section>
+        <details class="routing-draft">
+          <summary>Routing-Vorlagen · Entwurf</summary>
+          <p class="settings-note">Diese Vorlagen werden noch nicht angewendet.</p>
+          <dl id="routing-values" class="rule-values"></dl>
+        </details>
+      </section>
+      <section id="connections-panel" class="settings-panel" aria-label="Verbindungen" hidden>
+        <p id="connection-status" class="service-feedback" role="status"></p>
+        <ul id="connection-settings" class="plain-list"></ul>
+        <section class="service-entry watchdog-settings" aria-labelledby="watchdog-heading">
+          <div class="connection service-header">
+            <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
+            <div class="service-label">
+              <div class="watchdog-title">
+                <h2 id="watchdog-heading">Watchdog</h2>
+                <button id="watchdog-info" class="watchdog-info" type="button" aria-label="Was macht Watchdog?" aria-describedby="watchdog-tip" aria-expanded="false">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.1"/></svg>
+                </button>
+                <p id="watchdog-tip" role="tooltip">Watchdog übernimmt neue Dateien aus ausgewählten Ordnern, solange die Windows-App läuft. Für jeden Ordner legst du fest, welche Dateien erfasst werden und was mit ihnen passiert.</p>
+              </div>
+              <p>Übernimmt neue Dateien aus ausgewählten Ordnern.</p>
+            </div>
+            <span class="service-state">Windows-App</span>
+          </div>
+          <div class="service-actions">
+            <button id="watchdog-choose" class="button outline" type="button" hidden>Ordner auswählen</button>
+          </div>
+          <div class="watchdog-body">
+            <p id="watchdog-status" class="service-feedback" role="status"></p>
+            <div id="watchdog-editor"></div>
+            <ul id="watchdog-folders" class="plain-list" aria-label="Eingerichtete Ordner"></ul>
+          </div>
+        </section>
+        <section id="mobile-connections" class="service-entry" aria-labelledby="connection-mobile-heading" hidden>
+          <div class="connection service-header">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10.5 18.5h3"/></svg>
+            <div class="service-label">
+              <h2 id="connection-mobile-heading">Mobilgeräte</h2>
+              <p>Verbinde die Inbox-App im Heimnetz mit einem Einmalcode.</p>
+            </div>
+          </div>
+          <p class="service-note">Ein neu gekoppeltes Handy ersetzt das bisherige.</p>
+          <p id="android-device-status" class="service-note" role="status">Status wird geladen …</p>
+          <div class="service-actions">
+            <button id="android-code-button" type="button" class="button outline">Einmalcode erstellen</button>
+            <button id="android-revoke-button" type="button" class="link-button">Handyzugang widerrufen</button>
+          </div>
+          <p class="service-note"><strong><output id="android-code" aria-label="Android-Einmalcode" hidden></output></strong></p>
+          <p id="android-owner-status" class="service-feedback" role="status"></p>
+        </section>
+      </section>
+      <noscript><p>Aktiviere JavaScript, um die lokale Inbox zu verwenden.</p></noscript>
+    </main>
+
+    <aside class="inspector" aria-label="Dateiinspektor">
+      <div class="inspector-empty" id="inspector-empty">
+        <svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>
+        <p>Datei auswählen</p>
+        <span>Hier erscheinen Vorschau und Details.</span>
+      </div>
+      <div id="inspector-content" hidden>
+        <button class="button back-button" id="close-detail" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>
+          Zur Dateiliste
+        </button>
+        <div class="inspector-header">
+          <h2 id="detail-filename" tabindex="-1" dir="auto"></h2>
+          <p id="detail-meta"></p>
+          <ul id="paperless-tags" class="plain-list receipt-tag-list" aria-label="Paperless-Tags" hidden></ul>
+          <p id="paperless-tags-note" class="detail-meta" role="status" hidden></p>
+        </div>
+        <ul id="delivery-alerts" class="plain-list delivery-alerts" aria-label="Hinweise zur Ablage" hidden></ul>
+        <div id="paperless-action" class="analysis-action" hidden>
+          <p id="paperless-status" role="status"></p>
+          <button id="paperless-copy" class="button outline" type="button" hidden>In Paperless archivieren</button>
+          <button id="paperless-refresh" class="button outline" type="button" hidden>Status prüfen</button>
+        </div>
+        <div class="inspector-toolbar">
+          <div class="inspector-tabs" role="tablist" aria-label="Dateiinfo">
+            <button type="button" id="preview-tab" role="tab" aria-selected="true" aria-controls="preview-panel">Vorschau</button>
+            <button type="button" id="detail-tab" role="tab" aria-selected="false" aria-controls="detail-panel" tabindex="-1">Details</button>
+          </div>
+          <div class="preview-tools">
+            <button class="button icon-button" id="download" type="button" aria-label="Original herunterladen" title="Original herunterladen"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></button>
+            <button class="button icon-button preview-expand" id="preview-expand" type="button" aria-label="Vorschau vergrößern" title="Vorschau vergrößern"><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+          </div>
+        </div>
+        <section class="preview-panel" id="preview-panel" role="tabpanel" aria-labelledby="preview-tab" tabindex="0">
+          <div class="preview-empty" id="preview-empty">
+            <svg class="icon" aria-hidden="true"><use href="#i-text"/></svg>
+            <p id="preview-message"></p>
+            <span id="preview-reason"></span>
+            <button class="button outline" id="preview-retry" type="button" hidden>Erneut laden</button>
+          </div>
+          <div id="preview-content" class="preview-content" hidden></div>
+          <p id="preview-text-label" class="preview-caption" hidden></p>
+          <pre id="preview-text" hidden></pre>
+          <p id="preview-limit" class="preview-limit" hidden>Die Vorschau wurde gekürzt.</p>
+        </section>
+        <section class="detail-panel" id="detail-panel" role="tabpanel" aria-labelledby="detail-tab" tabindex="0" hidden>
+          <dl id="detail-values" class="detail-values"></dl>
+          <div class="analysis-action" id="analysis-action" hidden>
+            <button class="button outline" id="analyse" type="button" aria-describedby="analysis-description">Datei lokal prüfen</button>
+            <p id="analysis-description" class="detail-meta">Prüft das Dateiformat und macht lesbaren Klartext in der Inbox durchsuchbar. Die Originaldatei bleibt erhalten.</p>
+          </div>
+        </section>
+        <div class="preview-stamp-space" id="preview-stamp-space" hidden><div class="stempel" id="detail-stamp"></div></div>
+        <p id="detail-feedback" class="feedback" role="status"></p>
+        <details class="inspector-connections">
+          <summary id="processing-heading">Verlauf und Details</summary>
+          <ol id="receipt-times" class="receipt-times" aria-label="Ablagestatus pro Dienst"></ol>
+          <ul id="detail-connections" class="plain-list connection-list"></ul>
+          <p id="nextcloud-status" class="feedback" role="status" hidden></p>
+        </details>
+      </div>
+    </aside>
+  </div>
+  <dialog id="preview-overlay" class="preview-overlay" aria-labelledby="preview-overlay-title">
+    <header class="preview-overlay-header">
+      <h2 id="preview-overlay-title" dir="auto"></h2>
+      <div class="preview-overlay-actions">
+        <button class="button icon-button" id="preview-overlay-download" type="button" aria-label="Original herunterladen" title="Original herunterladen"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></button>
+        <button class="button outline" id="preview-overlay-close" type="button" autofocus>Schließen</button>
+      </div>
+    </header>
+    <div id="preview-overlay-content" class="preview-content preview-overlay-content"></div>
+    <div class="preview-stamp-space" id="overlay-stamp-space" hidden><div class="stempel" id="overlay-stamp"></div></div>
+  </dialog>
+  <dialog id="watchdog-history" class="preview-overlay watchdog-history-dialog" aria-labelledby="watchdog-history-title" aria-describedby="watchdog-history-folder">
+    <header class="preview-overlay-header">
+      <div>
+        <h2 id="watchdog-history-title">Watchdog-Verlauf</h2>
+        <p id="watchdog-history-folder" dir="auto"></p>
+      </div>
+      <button class="button outline" id="watchdog-history-close" type="button" autofocus>Schließen</button>
+    </header>
+    <div class="watchdog-history-content">
+      <div class="watchdog-history-toolbar">
+        <p id="watchdog-history-summary" role="status"></p>
+        <button class="button outline" id="watchdog-history-refresh" type="button">Verlauf aktualisieren</button>
+      </div>
+      <ol id="watchdog-history-rows" class="plain-list watchdog-records"></ol>
+    </div>
+  </dialog>
+  <footer class="footer">
+    <svg class="icon" aria-hidden="true"><use href="#i-info"/></svg>
+    <span class="footer-inbox-note">Dateien werden lokal gespeichert. Auch ohne Vorschau bleibt das Original verfügbar.</span>
+    <span class="footer-import-note">Metadaten und Entscheidungen werden lokal gespeichert. Originale bleiben im Quellordner.</span>
+    <span id="storage-limit" class="footer-storage">Lokaler Speicher</span>
+  </footer>
+  <div class="backend-connection" id="backend-connection" tabindex="0" aria-labelledby="backend-connection-label">
+    <span class="activity-dot" data-tone="busy" aria-hidden="true"></span>
+    <span class="backend-connection-label" id="backend-connection-label" role="status">Inbox-Backend wird geprüft</span>
+  </div>
+</body>
+</html>

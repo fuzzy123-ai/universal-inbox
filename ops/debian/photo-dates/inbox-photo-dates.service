@@ -1,0 +1,10 @@
+[Unit]
+Description=Synchronize Nextcloud Photos and Memories capture dates
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/share/universal-inbox/photo-dates/worker.py
+WorkingDirectory=%h/.local/share/universal-inbox/photo-dates
+TimeoutStartSec=20min
+UMask=0077
+Nice=10

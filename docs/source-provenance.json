@@ -1,0 +1,432 @@
+{
+  "schema_version": 1,
+  "origin_repository": "Predecessor code maintained by the project authors",
+  "license": "AGPL-3.0-or-later; source LICENSE preserved",
+  "files": [
+    {
+      "destination_path": "src/universal_inbox/core/universal_inbox_file_types.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "src/universal_inbox/core/universal_inbox_extraction.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "src/universal_inbox/core/pdf_extraction.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "src/universal_inbox/core/universal_inbox_ocr.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "src/universal_inbox/core/universal_inbox_policy.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "src/universal_inbox/core/universal_inbox_routing.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "src/universal_inbox/core/universal_inbox_placement.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "src/universal_inbox/core/universal_inbox_discovery.py",
+      "transformation": "Package-relative imports; source behavior otherwise preserved. New composition must pass explicit local OCR settings."
+    },
+    {
+      "destination_path": "LICENSE",
+      "transformation": "Standalone package imports for tests; original license and routing configuration preserved."
+    },
+    {
+      "destination_path": "src/universal_inbox/config/universal_inbox_routing_rules.json",
+      "transformation": "Standalone package imports for tests; original license and routing configuration preserved."
+    },
+    {
+      "destination_path": "tests/test_core_file_types.py",
+      "transformation": "Standalone package imports for tests; original license and routing configuration preserved."
+    },
+    {
+      "destination_path": "tests/test_core_routing.py",
+      "transformation": "Standalone package imports for tests; original license and routing configuration preserved."
+    },
+    {
+      "destination_path": "tests/test_core_placement.py",
+      "transformation": "Standalone package imports for tests; original license and routing configuration preserved."
+    }
+  ],
+  "third_party_web_assets": [
+    {
+      "name": "PDF.js",
+      "version": "6.5.438",
+      "upstream": "https://github.com/mozilla/pdf.js/releases/tag/v6.5.438",
+      "artifact": "pdfjs-dist@6.5.438",
+      "artifact_sha256": "7461aefcd27c4ef0dd76f9ca5760f09466eb6b3f934432670c12132e7b3d6faa",
+      "destination": "src/universal_inbox/web/vendor/pdfjs/",
+      "scope": "Unmodified legacy main and worker, character maps, PDFium standard fonts and JS-only decoders. Four Liberation Sans fallbacks were replaced with unmodified OFL-licensed upstream release files.",
+      "font_replacement": {
+        "name": "Liberation Sans",
+        "version": "2.1.5",
+        "license": "OFL-1.1",
+        "upstream": "https://github.com/liberationfonts/liberation-fonts/releases/tag/2.1.5",
+        "artifact_url": "https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz",
+        "artifact_sha256": "7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0",
+        "files": {
+          "LiberationSans-Regular.ttf": "76d04c18ea243f426b7de1f3ad208e927008f961dc5945e5aad352d0dfde8ee8",
+          "LiberationSans-Italic.ttf": "e5bae5c4cde31f22142753855f4f8fb86da6ff39955ed3c0a11248b0d16948b0",
+          "LiberationSans-Bold.ttf": "788abee4c806d660e8aee46689dd8540cd4bb98da03dcc9d171ce3efd99a9173",
+          "LiberationSans-BoldItalic.ttf": "698da70fc191cc5f33ad4d6d3fe830fe4624b898ea2e3169955928b7c491f1ee"
+        }
+      }
+    }
+  ],
+  "bundled_fonts": [
+    {
+      "origin_package": "@fontsource/barlow@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/barlow/-/barlow-5.3.0.tgz",
+      "source_path": "package/files/barlow-latin-400-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/barlow-400.woff2",
+      "sha256": "b0a8ad37ac45f5fb22ced461576db72e44e295107aad7a9c8a7a4bad728fd03b",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-barlow.txt"
+    },
+    {
+      "origin_package": "@fontsource/barlow@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/barlow/-/barlow-5.3.0.tgz",
+      "source_path": "package/files/barlow-latin-500-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/barlow-500.woff2",
+      "sha256": "cd759df8ef9efc98fee14307b4eb5ba27f08b1f8f2f3ad2872432e25c89907a8",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-barlow.txt"
+    },
+    {
+      "origin_package": "@fontsource/barlow@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/barlow/-/barlow-5.3.0.tgz",
+      "source_path": "package/files/barlow-latin-600-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/barlow-600.woff2",
+      "sha256": "4b52ddd4836b592df0e4832b8286956883cdc651b015126bdd18f184b7f90cc3",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-barlow.txt"
+    },
+    {
+      "origin_package": "@fontsource/barlow-condensed@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/barlow-condensed/-/barlow-condensed-5.3.0.tgz",
+      "source_path": "package/files/barlow-condensed-latin-500-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/barlow-condensed-500.woff2",
+      "sha256": "460f141ec8f6c9a1516bfd2bd9fe71656246d7a9d04a0955faf53158d8970c4c",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-barlow-condensed.txt"
+    },
+    {
+      "origin_package": "@fontsource/barlow-condensed@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/barlow-condensed/-/barlow-condensed-5.3.0.tgz",
+      "source_path": "package/files/barlow-condensed-latin-600-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/barlow-condensed-600.woff2",
+      "sha256": "215a93c696f442034a46fbb382958f753fda60e30490683aeea6b235fcbb2b66",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-barlow-condensed.txt"
+    },
+    {
+      "origin_package": "@fontsource/barlow-condensed@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/barlow-condensed/-/barlow-condensed-5.3.0.tgz",
+      "source_path": "package/files/barlow-condensed-latin-700-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/barlow-condensed-700.woff2",
+      "sha256": "3787a5a419171630e6890cfa47c4da067474d005cd0ff8dc11ec090fdc3ee2b8",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-barlow-condensed.txt"
+    },
+    {
+      "origin_package": "@fontsource/dm-mono@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/dm-mono/-/dm-mono-5.3.0.tgz",
+      "source_path": "package/files/dm-mono-latin-400-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/dm-mono-400.woff2",
+      "sha256": "e1896b13b2b1bb112fac2f9571bd6c40e118746e77a4511edbf43fbb41bf3e1e",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-dm-mono.txt"
+    },
+    {
+      "origin_package": "@fontsource/dm-mono@5.3.0",
+      "source_url": "https://registry.npmjs.org/@fontsource/dm-mono/-/dm-mono-5.3.0.tgz",
+      "source_path": "package/files/dm-mono-latin-500-normal.woff2",
+      "destination_path": "src/universal_inbox/web/fonts/dm-mono-500.woff2",
+      "sha256": "9964608a849396bd00c4bfd7034afe03486469dcf20b4f6b8cbdfdd310369951",
+      "license": "OFL-1.1",
+      "license_path": "licenses/font-dm-mono.txt"
+    }
+  ],
+  "design_reference": {
+    "name": "Universal Inbox",
+    "source": "Original project design and application assets"
+  },
+  "original_components": [
+    {
+      "destination": "ops/debian/photo-dedup",
+      "origin": "Original project implementation",
+      "license": "AGPL-3.0-or-later",
+      "scope": "Optional rootless Podman single-account photo deduplication, private 24-hour quarantine, recovery and archive import. Uses Nextcloud Files/Lock/Tag/event interfaces and scoped read-only shares/album queries; no bundled third-party source.",
+      "api_references": [
+        "https://docs.nextcloud.com/server/stable/developer_manual/basics/events.html",
+        "https://github.com/nextcloud/server/tree/stable32/lib/private/Files"
+      ],
+      "files": {
+        "core.php": "625fdaa10215368a4e35c0926b7818362624c0b98a743d5b8ad303c62fc9942a",
+        "entry.php": "5b650f347ec92fb002312d5a8cdead809e7646db4906425af17c20ee1dac5a8b",
+        "worker.py": "024e0d2978d08674f289dcbc9de5fcb82008ec8bbfee539b3de76cf207bcd200",
+        "inbox-photo-dedup.service": "2c974d4debc40e1f383d8b352d0c440066fc515008560f400af21daa634b853e",
+        "inbox-photo-dedup.timer": "9d15a8db79f449df23ee7d6704381cc2a8658cdc49082c2d6d33583728ae7953",
+        "README.md": "f0a8209e8a1aef582cab03c7bc0e1cc024573d66b2b1a50221bad27a8ad051e1"
+      }
+    }
+  ],
+  "file_type_icons": {
+    "origin": "Original neutral artwork authored for Universal Inbox",
+    "author": "Universal Inbox contributors",
+    "license": "AGPL-3.0-or-later",
+    "license_notice": "licenses/file-type-icons.txt",
+    "generator": "scripts/generate_file_icons.py",
+    "design": "Generic folded page and plain extension labels; no upstream vector paths, application logos, purchased assets or external fonts.",
+    "files": [
+      {
+        "name": "7z",
+        "sha256": "e7c42dd2a78a3145c9afa68d1047547321d5ec1b0a3f96504a19738e26b94a4a",
+        "size": 485
+      },
+      {
+        "name": "avi",
+        "sha256": "a18102eb33977116f95a7034b0282fbbcb6353358d649e14a6787a9bd870b6ea",
+        "size": 486
+      },
+      {
+        "name": "blank",
+        "sha256": "6c97d2d497828743025ae540a49497f8913bb52b6df7b2254ae0cd6b7c033831",
+        "size": 487
+      },
+      {
+        "name": "bmp",
+        "sha256": "7f28117a46c4532f24ee50b24d2f854d8e9cfc2df2326d90b63c5d2f0f40bc14",
+        "size": 486
+      },
+      {
+        "name": "css",
+        "sha256": "0f9c0125edfd9b88df0eeae77093d37f8d0e687a1ed469501fd45f0556266b10",
+        "size": 486
+      },
+      {
+        "name": "csv",
+        "sha256": "a684f2a12366c93f1111b2143b3eaa9354bb235d9cca2250fdd6f02976579d10",
+        "size": 486
+      },
+      {
+        "name": "doc",
+        "sha256": "0ae8fbf5a1a79d2a8f958addefd861ec3cdc5178aff2184212f06b0e223544ed",
+        "size": 486
+      },
+      {
+        "name": "docx",
+        "sha256": "db0210d2459a25e4c1ea181e0d175a604219c6b9f80e9d820f142b6fed1f2b86",
+        "size": 487
+      },
+      {
+        "name": "dwg",
+        "sha256": "39e21624c022b15a1880501d84bdd706f2eb6fd5bcc43039656e75694e34118c",
+        "size": 486
+      },
+      {
+        "name": "dxf",
+        "sha256": "a9e39e78a4459fb42c55b7dc99855f5d021ecf4851b06dac24df87b216bc1b16",
+        "size": 486
+      },
+      {
+        "name": "eml",
+        "sha256": "40bc99f8e070b2cf504e2819ea85544327d5a3737ade84356ad91b9a07057b1d",
+        "size": 486
+      },
+      {
+        "name": "exe",
+        "sha256": "99881ba22c3b25630fb6bd704dab9940e7dbe034488225211d83e5ee5f951dd3",
+        "size": 486
+      },
+      {
+        "name": "flac",
+        "sha256": "88ace39147dfc8c1c757438dfee52db53f2f60471c220f6cb6794b6bc9a089e1",
+        "size": 487
+      },
+      {
+        "name": "gif",
+        "sha256": "b3f41e1d67905c84b785af9a495f7dcda9360adcd3027ae3ac1def8863f6473b",
+        "size": 486
+      },
+      {
+        "name": "gz",
+        "sha256": "b7ccfec7fdfc01513cdf0ee8311e614825a40ea5b0fb5613cd92b9ef4a03b61d",
+        "size": 485
+      },
+      {
+        "name": "html",
+        "sha256": "c24ea2737ecfb15d94f2776d16db047fbe462bf0c1cc596bc11dda10c8c5b5d3",
+        "size": 487
+      },
+      {
+        "name": "jpeg",
+        "sha256": "32c8595b6d4a09cb58679c127ef1f1babeb7f2d17053a0c67d79e040cd70311a",
+        "size": 487
+      },
+      {
+        "name": "jpg",
+        "sha256": "fa4b74a3edb5d6ed80526233b50e6f36945fa4fde10ea1f897f9fca04047b808",
+        "size": 486
+      },
+      {
+        "name": "js",
+        "sha256": "c9932531906cf5ad5c937fa7b273ed26164627a3486422c952c70ef1d1c4c937",
+        "size": 485
+      },
+      {
+        "name": "json",
+        "sha256": "476d652d05920d95151fa0383318cf21fda9b1d9a22879bc9ff21339909fd634",
+        "size": 487
+      },
+      {
+        "name": "mkv",
+        "sha256": "aa30b5574bc149e8e0dfd9bf71fc29cd5523a5ac18eb7fb861ed4f49e9d48e37",
+        "size": 486
+      },
+      {
+        "name": "mov",
+        "sha256": "1bdf3dae635a83f310d8fb282276c7e55eabe308f4bcdfb01bffe597b5ffecef",
+        "size": 486
+      },
+      {
+        "name": "mp3",
+        "sha256": "bb75908eab50849186f791b7363d7beb520f3f539e5aef3f82de072086883f9e",
+        "size": 486
+      },
+      {
+        "name": "mp4",
+        "sha256": "eae0dfc55817f60d0a25d2e09f7c2ebf6db185fb8ff5d326cdee637face8156e",
+        "size": 486
+      },
+      {
+        "name": "msg",
+        "sha256": "f13195868ee587ecf25213a432d419f05352330d361aa0e3823fc6092684fb95",
+        "size": 486
+      },
+      {
+        "name": "ods",
+        "sha256": "1c3bd8f0bfaaaaefc70cabbbd13197cd39aacd36abb13187a41fb8584c036c27",
+        "size": 486
+      },
+      {
+        "name": "odt",
+        "sha256": "fd258cf5d6dfc4f1cc626873b9a25e8cd4d158f64c8364dcb678d6be2409094f",
+        "size": 486
+      },
+      {
+        "name": "ogg",
+        "sha256": "7d8eb8d138ddbe97772df9e616fe6291c2bc514eb46a93eacec0bef12d6a4b11",
+        "size": 486
+      },
+      {
+        "name": "pdf",
+        "sha256": "18c386b417584f9f68da2737aaa9f2dc3bb2334ffc08cbb12b20a165b5aef21f",
+        "size": 486
+      },
+      {
+        "name": "png",
+        "sha256": "6556f9ec532a51ca877c25c631c9b99cf24ca0207cc536820359c7cf7b54b314",
+        "size": 486
+      },
+      {
+        "name": "ppt",
+        "sha256": "0084a61c12484e8be67b348390f7a3bb779e52009aa0c05a2a5a59cdb3fafe87",
+        "size": 486
+      },
+      {
+        "name": "pptx",
+        "sha256": "a94dee3f813f37af1d431bd472614a56a30eda02857b29c355228ccce2dd23d0",
+        "size": 487
+      },
+      {
+        "name": "psd",
+        "sha256": "b36f49d4ac76add0bf4148c39b7278b9ec62b22c7b01a26f497aca942123e0ec",
+        "size": 486
+      },
+      {
+        "name": "py",
+        "sha256": "05c49497a41acd3597fd35bc6de48eea8ad4210676811b8af54d6efdf615a6c6",
+        "size": 485
+      },
+      {
+        "name": "rar",
+        "sha256": "6b19619d79867f107f4e5ced26deb2c17b282bada2876df24b261000157d4b15",
+        "size": 486
+      },
+      {
+        "name": "step",
+        "sha256": "da27bdcbac9e8bf6db7260e539c5f747016b8ebd1d16c54f893c2f2433549dc1",
+        "size": 487
+      },
+      {
+        "name": "stl",
+        "sha256": "30dced542d2d3539775bb04ac8a898c38fec064919a6b1c2573620bb5f93675c",
+        "size": 486
+      },
+      {
+        "name": "svg",
+        "sha256": "f552de2367fd8a61d6dc93686fc63b69253bb7edf8559ebd2f302d754a7e75ec",
+        "size": 486
+      },
+      {
+        "name": "tar",
+        "sha256": "7f9202601d14d2258f879d84212c0f7c6a8f7a1312d3929d5916647f5ed4cd3b",
+        "size": 486
+      },
+      {
+        "name": "tif",
+        "sha256": "dd2a61a75951335c3f95044f08a453bea4b84c77c83e521ef17a79cdd2d66ea4",
+        "size": 486
+      },
+      {
+        "name": "tiff",
+        "sha256": "248d28c0309d343fcbd41c58a719058fa5fce94fd7eefc1bc968fb1289d93658",
+        "size": 487
+      },
+      {
+        "name": "txt",
+        "sha256": "96094d39bea7f9f97832e54d8d575c18d498b47dbb8e6f75d2f0f7ee85dd558d",
+        "size": 486
+      },
+      {
+        "name": "wav",
+        "sha256": "808fb89c03079fb39e58a3380866547dcc079e2ae46825bc28f872824bb0a620",
+        "size": 486
+      },
+      {
+        "name": "webp",
+        "sha256": "3d04031b2c4b214ea65d094722ceb6668c4791a9a9bf9d3769b876f31f4c0e1b",
+        "size": 487
+      },
+      {
+        "name": "xls",
+        "sha256": "36456b2a22f22687a4d9cbbd4c2b552477c7102531f93cd4dcf5ce7a236d8806",
+        "size": 486
+      },
+      {
+        "name": "xlsx",
+        "sha256": "88fc3e284aef833970c18794bba0b6a02f6affe78596a2f7c6bbec6fb469b85f",
+        "size": 487
+      },
+      {
+        "name": "xml",
+        "sha256": "4a0a168388db7bceea73fd947079eab06083feee62c6d49e9ac712675a205355",
+        "size": 486
+      },
+      {
+        "name": "zip",
+        "sha256": "e1d9adb57c44dc858bbb0970c0b3c2dc0e977bc93acd1a987a2b653a70432669",
+        "size": 486
+      }
+    ]
+  }
+}

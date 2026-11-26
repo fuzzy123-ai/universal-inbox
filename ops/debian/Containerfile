@@ -1,0 +1,9 @@
+ARG BASE_IMAGE=docker.io/library/python:3.13-slim-bookworm
+FROM ${BASE_IMAGE}
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /opt/universal-inbox
+COPY pyproject.toml LICENSE THIRD_PARTY_NOTICES.md ./
+COPY licenses/ ./licenses/
+COPY src/ ./src/
+RUN python -m pip install --no-cache-dir '.[cloudflare-access]' && install -d -m 0700 /data /run/inbox
+ENTRYPOINT ["python", "-I", "-m", "universal_inbox"]

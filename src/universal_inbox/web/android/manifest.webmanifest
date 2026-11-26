@@ -1,0 +1,44 @@
+{
+  "id": "/android/",
+  "name": "Universal Inbox",
+  "short_name": "Inbox",
+  "lang": "de",
+  "description": "Dateien aus anderen Android-Apps an deine Universal Inbox senden.",
+  "start_url": "/android/",
+  "scope": "/android/",
+  "display": "standalone",
+  "background_color": "#faf9f7",
+  "theme_color": "#075b55",
+  "icons": [
+    {
+      "src": "/android/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/android/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "share_target": {
+    "action": "/android/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "files",
+          "accept": [
+            "*/*",
+            ".pdf",
+            ".docx",
+            ".zip",
+            ".jpg",
+            ".png"
+          ]
+        }
+      ]
+    }
+  }
+}

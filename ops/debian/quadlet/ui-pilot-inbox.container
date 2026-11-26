@@ -1,0 +1,16 @@
+[Container]
+Image=localhost/ui-pilot-inbox:0.1.0
+Pull=never
+Pod=ui-pilot-inbox.pod
+ContainerName=ui-pilot-inbox-app
+Volume=ui-pilot-inbox-data:/data
+Tmpfs=/run/inbox:rw,noexec,nosuid,nodev,mode=0700
+ReadOnly=true
+NoNewPrivileges=true
+DropCapability=all
+StopTimeout=90
+Exec=--pod-pilot --no-browser --data-dir /data --port 18765 --launch-file /run/inbox/session.json
+
+[Service]
+Restart=on-failure
+TimeoutStopSec=105

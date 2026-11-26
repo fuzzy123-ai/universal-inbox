@@ -1,0 +1,13 @@
+[Container]
+Image=docker.io/valkey/valkey:9-alpine
+Pull=never
+Pod=ui-pilot-paperless.pod
+ContainerName=ui-pilot-valkey
+Volume=ui-pilot-valkey-data:/data
+HealthCmd=valkey-cli ping
+HealthInterval=5s
+Notify=healthy
+
+[Service]
+Restart=on-failure
+TimeoutStartSec=120

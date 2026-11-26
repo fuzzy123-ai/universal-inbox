@@ -1,0 +1,10 @@
+[Unit]
+Description=Scoped native-provider deletion broker for Universal Inbox
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I %h/.local/share/containers/storage/volumes/ui-pilot-inbox-deletion/_data/broker.py %h/.local/share/containers/storage/volumes/ui-pilot-inbox-deletion/_data
+UMask=0077
+NoNewPrivileges=yes
+Restart=on-failure
+TimeoutStopSec=190

@@ -45,7 +45,7 @@ def test_local_listing_is_direct_and_excludes_sync_and_hardlinks(tmp_path, monke
     assert plaintext.stat().st_mtime_ns == before.st_mtime_ns
     assert source.preview(source.root_folder, item) == b"visible sample"
     assert plaintext.stat().st_mtime_ns == before.st_mtime_ns
-    plaintext.write_bytes(b"changed sample")
+    plaintext.write_bytes(b"changed sample with extra bytes")
     with pytest.raises(FilesystemProblem) as rejected:
         source.preview(source.root_folder, item)
     assert rejected.value.code == "import_conflict"

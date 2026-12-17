@@ -1,0 +1,21 @@
+name: Bug report
+description: Report a reproducible defect
+labels: ["bug"]
+body:
+  - type: textarea
+    attributes:
+      label: Environment
+      description: Platform, app version, and deployment mode.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Reproduction
+      description: Use synthetic files and include the fixed error code if available.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected result
+    validations:
+      required: true

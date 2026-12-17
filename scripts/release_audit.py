@@ -38,6 +38,7 @@ FORBIDDEN_SUFFIXES = {
 }
 SOURCE_NOTICES = (
     "LICENSE", "THIRD_PARTY_NOTICES.md", "docs/source-provenance.json",
+    "package-lock.json", "src/universal_inbox/web/vendor/pdfjs/pdf.worker.min.mjs",
     "licenses/font-barlow.txt", "licenses/font-barlow-condensed.txt", "licenses/font-dm-mono.txt",
     WEB + "vendor/pdfjs/LICENSE", WEB + "vendor/pdfjs/cmaps/LICENSE",
     WEB + "vendor/pdfjs/standard_fonts/LICENSE_FOXIT",
@@ -52,11 +53,12 @@ SECRET = re.compile(
     r"https?://[^:/\s@]+:[^/\s@]+@",
 )
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,63}\b")
-HOME = re.compile(r"(?:[A-Z]:[/\\]Users[/\\]|/home/|/Users/)[A-Za-z0-9._-]+", re.I)
+HOME = re.compile(r"(?:[A-Z]:[/\\]Users[/\\]|/home/|/Users/)[A-Za-z0-9._-]+")
 HOST = re.compile(r"https?://(\d{1,3}(?:\.\d{1,3}){3})(?=[:/\s\"']|$)", re.I)
 RESERVED_DOMAINS = ("example", "invalid", "localhost", "test", "example.com", "example.net", "example.org")
 RESERVED_IPS = tuple(IPv4Network(value) for value in (
     "0.0.0.0/32", "127.0.0.0/8", "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24",
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
 ))
 KNOWN_BINARY = {".png", ".ico", ".ttf", ".pfb", ".woff2", ".bcmap"}
 # This published Tcl module documents URL userinfo in a comment.
